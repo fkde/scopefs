@@ -20,11 +20,14 @@ class DesktopTest : public QObject {
     QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
                       QPoint(box.left() + 25, box.center().y()));
   }
+  static bool needsLocalPointer() {
+    // Wayland clients cannot warp the system cursor. Qt 6.4's offscreen
+    // cursor also mixes native and logical coordinates at fractional scales.
+    const auto platform = QGuiApplication::platformName();
+    return platform == "offscreen" || platform.startsWith("wayland");
+  }
   static void movePointer(QWidget *widget, QPoint pos = {}) {
-    // At fractional scale Qt 6.4's offscreen cursor subtracts the window
-    // origin in logical pixels from a native position. Send a local move
-    // there, and keep testing real cursor movement on the desktop.
-    if (QGuiApplication::platformName() == "offscreen") {
+    if (needsLocalPointer()) {
       auto window = widget->window();
       if (pos.isNull())
         pos = widget->rect().center();
@@ -66,7 +69,7 @@ class DesktopTest : public QObject {
                            const QString &name) {
     // On the desktop the real hover already starts Qt's tooltip timer.
     // A second, synthetic event can reopen the tooltip after hiding it.
-    if (QGuiApplication::platformName() == "offscreen") {
+    if (needsLocalPointer()) {
       QHelpEvent hover(QEvent::ToolTip, point, view->mapToGlobal(point));
       QApplication::sendEvent(view, &hover);
     }

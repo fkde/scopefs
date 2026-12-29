@@ -29,5 +29,7 @@ Space Grotesk, Copyright 2020 The Space Grotesk Project Authors.
 See THIRD-PARTY.txt or THIRD-PARTY.txt.gz in /usr/share/doc/scopefs/
 for the notices and licenses.
 
-Qt 6 is linked dynamically under LGPL-3.0. See THIRD-PARTY.txt or
-THIRD-PARTY.txt.gz for the license texts and Rust dependency notices.
+Qt 6 is linked dynamically under LGPL-3.0. On Debian systems the full
+license texts are in /usr/share/common-licenses/LGPL-3 and
+/usr/share/common-licenses/GPL-3. See THIRD-PARTY.txt or THIRD-PARTY.txt.gz
+for the Qt license texts and Rust dependency notices.

@@ -333,14 +333,12 @@ dependencies = [
  "scopefs-core",
  "scopefs-ipc",
  "serde_json",
- "tempfile",
 ]
 
 [[package]]
 name = "scopefs-core"
 version = "0.1.0"
 dependencies = [
- "libc",
  "serde",
  "serde_json",
  "tempfile",
