@@ -16,7 +16,7 @@ optdepends=('gnome-shell-extension-appindicator: ScopeFS status menu in GNOME Sh
             'jq: run the optional example scripts')
 options=('!debug' '!lto')
 source=("scopefs-${pkgver}-${pkgrel}.tar.gz")
-sha256sums=('a094efa0f2d971c3030898bcbf0682affa6639a4e9f1d6a25808512ed3055f28')
+sha256sums=('6c24046e98a513faec9cf8cc461a6553ec2754b905739fc5bdb2c88fceeab1b3')
 
 prepare() {
     cd "scopefs-$pkgver-$pkgrel"
@@ -44,16 +44,19 @@ package() {
     make install DESTDIR="$pkgdir"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/scopefs/LICENSE"
     install -Dm644 -t "$pkgdir/usr/share/man/man1" docs/*.1
-    install -Dm644 -t "$pkgdir/usr/share/doc/scopefs" \
-        README.md SECURITY.md docs/{manjaro,ipc,security,volumes}.md
+    install -Dm644 -t "$pkgdir/usr/share/doc/scopefs" README.md SECURITY.md
+    install -Dm644 -t "$pkgdir/usr/share/doc/scopefs/docs" docs/manjaro.md
 
     for program in usr/lib/scopefs/{setup,platform-init,bind445} usr/bin/scopefs-platform; do
         test -x "$pkgdir/$program"
         readelf -h "$pkgdir/$program" >/dev/null
     done
+    for doc in SECURITY.md docs/security.md; do
+        cmp "$doc" "$pkgdir/usr/share/doc/scopefs/$doc"
+    done
     test -z "$(find "$pkgdir" -name '*.py*' -print -quit)"
     [[ " ${depends[*]} " != *' python'* ]]
     grep -aFq /usr/lib/scopefs/setup "$pkgdir/usr/bin/scopefs"
     local unit="$pkgdir/usr/lib/systemd/user/scopefsd.service"
-    sed 's/README.md.gz/manjaro.md/' debian/scopefs.scopefsd.user.service > "$unit"
+    sed 's/README.md.gz/README.md/' debian/scopefs.scopefsd.user.service > "$unit"
 }

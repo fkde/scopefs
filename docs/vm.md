@@ -1,69 +1,88 @@
-# Ubuntu 24.04 in einer separaten VM auf dem Mac
+# Test ScopeFS in an Ubuntu VM on a Mac
 
-Dieses Kapitel richtet sich an Entwickler, die den Paketstand 0.1.0-34 in einem leeren QEMU-Gast testen. Für die normale Linux-Installation gilt die [README](../README.md). Eine neue Installation hat keine vorbereiteten Projekte. Die Hilfsskripte für synthetische Projekte werden nur auf ausdrücklichen Aufruf im Testgast ausgeführt.
+This guide uses a fresh Ubuntu 24.04 LTS amd64 guest in QEMU to test package `0.1.0-34`. For a regular Linux installation, follow the [README](../README.md). A new installation starts with no projects. Only the optional demo scripts create sample projects.
 
-## Einrichtung
+## Prepare the Mac and start QEMU
 
-Verwende einen eigenen Checkout ohne vorhandene `.vm/`. Auf dem Mac benötigst du QEMU, hdiutil, OpenSSH, Expect und die Xcode Command Line Tools mit C++20. Die Starter kompilieren die Objective-C++-Helfer beim ersten Aufruf mit Clang und AppKit. Mit `macos/run self-test` kannst du sie vorab ohne VM und ohne Zugriff auf die Zwischenablage prüfen.
+Use a separate checkout with no existing `.vm/` directory. Install QEMU and the Xcode Command Line Tools with C++20 support. You also need `hdiutil`, OpenSSH and Expect. On first use, the launchers compile the Objective-C++ helpers with Clang and AppKit. Run `macos/run self-test` to check the helpers without starting a VM or accessing the clipboard.
 
-`scripts/vm-prepare` lädt ein Ubuntu-Cloud-Image und prüft dessen Prüfsumme über HTTPS. Der lokale Schlüssel unter `.vm/` und die virtuelle Platte dürfen nie veröffentlicht werden. Der Benutzer `demo` hat im Gast passwortloses sudo.
+**Never publish the SSH key or virtual disk stored in `.vm/`.** The guest account `demo` has passwordless sudo access. The preparation script downloads an Ubuntu cloud image and verifies it against the checksum downloaded over HTTPS.
 
 ```bash
 scripts/vm-prepare
 scripts/vm-start window
 ```
 
-In einem zweiten Terminal nach der Initialisierung `scripts/vm-ssh sudo bash -s < scripts/vm-desktop` ausführen. Dies richtet Openbox, GTK 3 und die automatische Anmeldung im Gast ein.
+Wait for the guest to finish initializing. In a second terminal on the Mac, run the following command to install Openbox and GTK 3 and enable automatic login in the guest.
 
-Die Testprogramme und das geprüfte DEB wie in [Build und Tests](build.md) auf Ubuntu 24.04 amd64 vorbereiten. Dort zusätzlich mit `build-essential`, `pkg-config`, `qt6-base-dev` und `libgtk-3-dev` die Demo-Helfer bauen.
+```bash
+scripts/vm-ssh sudo bash -s < scripts/vm-desktop
+```
+
+## Build and run the package tests
+
+On an Ubuntu 24.04 amd64 builder, follow [Building and testing ScopeFS](build.md) to prepare the verified DEB, the test binaries and `build/hold`. Use `build-essential`, `pkg-config`, `qt6-base-dev` and `libgtk-3-dev` to build the additional demo helpers on the same machine.
 
 ```bash
 scripts/vm-build-tools
 build/vm-network --test
 ```
 
-Die gebauten Dateien unter denselben Pfaden auf den Mac kopieren. Die folgenden Befehle auf dem Mac übertragen die benötigten Dateien in den Gast und starten die Tests.
+Copy the binaries and package to the Mac, preserving their paths under `build/` and `dist/`. Keep the guest online for the first launch so ScopeFS can build its Samba image. The test deliberately stops the service, simulates a crash and temporarily mounts a tmpfs. Use a fresh guest without existing ScopeFS data or a prebuilt Samba image.
+
+Run these commands on the Mac to transfer the test files and start the suite.
 
 ```bash
 COPYFILE_DISABLE=1 tar --no-xattrs -cf - scripts tests samba build/desktop-test build/hold \
-  build/scopefs-qa build/vm-guest build/vm-clipboard dist/scopefs_0.1.0-34_amd64.deb |
+  build/scopefs-qa build/scopefs-tools build/vm-guest build/vm-clipboard dist/scopefs_0.1.0-34_amd64.deb |
   scripts/vm-ssh 'mkdir -p scopefs && cd scopefs && tar xf -'
 scripts/vm-ssh 'cd scopefs && scripts/test-image build/hold'
 scripts/vm-ssh 'cd scopefs && DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority SCOPEFS_TEST_VM=1 SCOPEFS_TEST_IMAGE=localhost/scopefs-test:1 scripts/vm-test dist/scopefs_0.1.0-34_amd64.deb'
 ```
 
-Der vollständige LAN-Test braucht eine separate Linux-VM ohne die Markierung `/etc/scopefs/mac-demo`. Der Upgrade-Test läuft ebenfalls getrennt. Er entfernt am Ende das Paket.
+The [LAN test](build.md#additional-vm-tests) needs a separate Linux VM without the `/etc/scopefs/mac-demo` marker. Run the upgrade test separately as well. It removes the package when finished.
 
-## Optionale Beispielprojekte
+## Optional sample projects
 
-Nur für eine eigene Demo mit leerem Profilbestand ausführen. Diese Befehle legen zwei synthetische Projekte an und aktivieren deren Freigaben.
+Use these commands only in a dedicated demo guest with no existing profiles. They create two sample projects, enable their shares and shut down the guest.
 
 ```bash
 scripts/vm-ssh 'cd scopefs && scripts/vm-demo && scripts/vm-volumes && systemctl --user enable scopefsd && systemctl --user enable --now scopefs-platform'
 scripts/vm-ssh sudo poweroff
 ```
 
-Nach dem vollständigen Herunterfahren mit `touch .vm/offline .vm/shares` den Gastzugriff einschränken und die Portweiterleitung für den Mac aktivieren. Für den Finder vor dem nächsten Start das [private Netzwerk](#privates-netzwerk-der-demo) einrichten. Mit `scripts/vm-start window` wieder starten. `scripts/vm-start none` startet ohne Fenster.
+Wait for QEMU to exit. On the Mac, run `touch .vm/offline .vm/shares` to restrict the guest’s network access and enable port forwarding to the Mac. For Finder access, set up the [private demo network](#private-demo-network) before restarting. Run `scripts/vm-start window` for a graphical session or `scripts/vm-start none` for a headless session.
 
-Schalte das gewünschte Projekt links ein und kopiere die SMB-Adresse oben rechts, sobald sie bereitsteht. Wähle unter **Einstellungen → Zugangsdaten** das Projektkonto. Öffne im Finder **⌘K**, füge die Adresse ein und melde dich mit diesem Konto an. Das persönliche Konto **Alle Projekte** ist ausschließlich für den Eigentümer bestimmt. Für mehrere getrennte Agenten siehe [Konten](volumes.md#zugangsdaten-ändern).
+### Private demo network
 
-### Privates Netzwerk der Demo
+Use the active Docker context `orbstack` with direct access to [OrbStack container addresses](https://docs.orbstack.dev/docker/network) and support for Linux amd64. The container name `scopefs` must be available.
 
-Du benötigst den aktiven Docker-Kontext `orbstack`, direkten Zugriff auf [OrbStack-Containeradressen](https://docs.orbstack.dev/docker/network), Unterstützung für Linux amd64 und den freien Containernamen `scopefs`. Auf dem Mac das statisch gelinkte `build/vm-network` aus dem Ubuntu-Bau als einziges Programm in ein lokales Image importieren und die Weiterleitung für diese Demo aktivieren.
+On the Mac, import the statically linked `build/vm-network` from the Ubuntu builder as the only program in a local image. Enable the forwarder for this demo.
 
 ```bash
 scripts/vm-build-orb
 touch .vm/orb
 ```
 
-Das Image `localhost/scopefs-demo-forwarder:1` dient nur der Mac-Demo. Bei Änderungen am Weiterleiter den Import wiederholen. Die Datei `.vm/orb` aktiviert zusammen mit `.vm/offline` und `.vm/shares` das private Netzwerk für diese VM. Beim grafischen Start und bei `scripts/vm-start none` startet die VM ein eigenes privates Docker-Netz mit einem unprivilegierten TCP-Weiterleiter auf Port 445. Er transportiert verschlüsselte SMB-Daten zur QEMU-Weiterleitung und hat keinen Zugriff auf die Projektverzeichnisse oder Kontodateien. Er veröffentlicht keinen Mac-Port im LAN. Das Startskript räumt Container und Netz beim Beenden auf. Das Protokoll liegt in `.vm/orb.log`.
+The image `localhost/scopefs-demo-forwarder:1` is specific to the Mac demo. Repeat the import after rebuilding the forwarder. With all three markers in place (`.vm/orb`, `.vm/offline` and `.vm/shares`), both graphical and headless launches create a private Docker network.
 
-Beim Start ermittelt `scripts/vm-ip` die aktuelle IPv4-Adresse des Weiterleiters und prüft TCP 445. Der Startprozess übermittelt sie der markierten Demo. Auf einem regulären Linux-System hat diese Angabe keine Wirkung. Fehlt das private Netzwerk, zeigt ScopeFS einen Hinweis an und blendet die Finder-Adresse aus. Prüfe dann OrbStack und `.vm/orb.log`. Die interne Weiterleitung über Port 1445 ist keine Finder-Adresse. Bei einem Sonderport kann die Serveransicht den Kontakt zum bereits eingebundenen Volume verlieren.
+An unprivileged process listens on TCP port 445 inside this network and forwards encrypted SMB traffic to QEMU. It has no access to project directories or account files and exposes no Mac port to the LAN. The launcher removes the container and network on exit.
 
-## Text von Ubuntu auf den Mac kopieren
+At startup, `scripts/vm-ip` finds the forwarder’s current IPv4 address and checks TCP port 445. The launcher sends the address to the marked guest. Regular Linux installations ignore it. If the private network is unavailable, ScopeFS displays a warning and hides the Finder address. Check OrbStack and `.vm/orb.log`. Use the address shown in ScopeFS. Port 1445 is for internal forwarding only. A custom port can cause Finder’s server view to lose track of an existing mount.
 
-Im Projektordner aktiviert `macos/VM-Zwischenablage.command --autostart on` den automatischen Start für diese Demo. Der Helfer startet dann bei jedem grafischen Aufruf von `scripts/vm-start` und verbindet sich nach einem Gastneustart erneut. Bei `scripts/vm-start none` bleibt er aus. Für einen manuellen Start bei laufender VM [VM-Zwischenablage.command](../macos/VM-Zwischenablage.command) im Finder doppelklicken. Nach der Meldung **Aktiv** in Ubuntu auf **Kopieren** klicken oder Strg+C drücken. Am Mac mit ⌘V einfügen. Falls der Text schon vor dem Start kopiert wurde, in Ubuntu erneut kopieren.
+### Connect from Finder
 
-Der Helfer überträgt neue Textkopien aller Programme der Demo bis 1 MiB über die lokale SSH-Verbindung. Er liest weder die vorhandene Mac-Zwischenablage noch die bisherige Auswahl in Ubuntu. Bilder, Dateien und reines Markieren mit der Maus sind ausgenommen. Kopierte Kennwörter können auf dem Mac von anderen Anwendungen gelesen werden. Der **Kopieren**-Button für Kennwörter kennzeichnet die Kopie als vertraulich. Der Helfer erkennt auch die bisherigen 32-stelligen Hex-Kennwörter. Er leert diesen Eintrag nach 30 Sekunden, sofern die Zwischenablage unverändert ist.
+1. In ScopeFS, turn on the project in the left pane. Copy its SMB address from the top right when it becomes available.
+2. Select the project account under **Settings → Credentials**. Reserve the **All projects** account for the owner. See [Change credentials](volumes.md#change-credentials) for separate agent accounts.
+3. In Finder, press **⌘K**, paste the address and sign in with the project account.
 
-Die Übertragung endet beim Ausschalten der VM, mit Ctrl+C im Terminal des Helfers oder mit `macos/VM-Zwischenablage.command --stop` im Projektordner. Mit `macos/VM-Zwischenablage.command --autostart off` endet die laufende Übertragung und der automatische Start bleibt ausgeschaltet. Der Starter ruft im Gast den zuvor übertragenen GTK-Helfer `~/scopefs/build/vm-clipboard` auf. Der Selbsttest `macos/VM-Zwischenablage.command --test` verwendet auf beiden Systemen getrennte Test-Zwischenablagen.
+## Optional clipboard transfer from Ubuntu to the Mac
+
+**Other Mac apps can read passwords you copy.** The helper forwards newly copied text of up to 1 MiB from any app in the demo over the local SSH connection. It ignores the existing Mac clipboard and the previous Ubuntu selection, as well as images, files and text selected without a copy action.
+
+The password **Copy** button marks its content as confidential. The helper also recognizes legacy 32-character hexadecimal passwords. It clears these entries after 30 seconds if the clipboard is still unchanged.
+
+- **Start manually.** With the VM running, double-click [VM-Zwischenablage.command](../macos/VM-Zwischenablage.command) in Finder. Wait for **Aktiv**, then click **Copy** in Ubuntu or press **Ctrl+C**. Paste on the Mac with **⌘V**. Copy again in Ubuntu if the text was already on the clipboard at startup.
+- **Start automatically.** From the checkout root on the Mac, run `macos/VM-Zwischenablage.command --autostart on`. The helper starts with each graphical launch of `scripts/vm-start` and reconnects after a guest reboot. It stays off for `scripts/vm-start none`.
+- **Stop the current transfer.** Shut down the VM, press **Ctrl+C** in the helper’s terminal or run `macos/VM-Zwischenablage.command --stop`. Use `macos/VM-Zwischenablage.command --autostart off` to stop the transfer and disable automatic startup.
+- **Test the connection.** The launcher runs the GTK helper copied to `~/scopefs/build/vm-clipboard` in the guest. With the guest desktop running, `macos/VM-Zwischenablage.command --test` uses separate test clipboards on both systems.

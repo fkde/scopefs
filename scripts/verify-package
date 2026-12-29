@@ -27,6 +27,10 @@ test -f "$root/usr/share/scopefs/samba/smb.conf"
 test -f "$root/usr/share/scopefs/samba/Containerfile"
 test ! -e "$root/usr/share/scopefs/samba/image.tar.gz"
 test ! -e "$root/usr/share/doc/scopefs/demo-profile.json"
+for doc in SECURITY.md docs/security.md; do
+    installed="$root/usr/share/doc/scopefs/$doc"
+    if test -f "$installed.gz"; then gzip -dc "$installed.gz" | cmp "$doc" -; else cmp "$doc" "$installed"; fi
+done
 grep -q 'MIT License' "$root/usr/share/doc/scopefs/copyright"
 SYSTEMD_UNIT_PATH=/usr/lib/systemd/user:/usr/lib/systemd/system systemd-analyze verify --root="$root" --man=no scopefsd.service scopefs-platform.service
 lintian --allow-root "$package"

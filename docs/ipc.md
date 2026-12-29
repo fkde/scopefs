@@ -1,6 +1,8 @@
-# Lokaler Verwaltungsvertrag v1
+# Local control API v1
 
-$XDG_RUNTIME_DIR/scopefs/control.sock (0600) akzeptiert nur die eigene UID. Kompaktes UTF-8-JSON, eine Nachricht pro Zeile mit LF, bis 1 MiB inklusive LF. IDs sind Zeichenketten. Zeiten sind UTC. Mehrere Anfragen auf derselben Verbindung werden in Reihenfolge verarbeitet. Bei abgebrochener Verbindung vor einem erneuten Schreibversuch den Stand abfragen.
+The daemon listens on `$XDG_RUNTIME_DIR/scopefs/control.sock` (mode `0600`) and accepts connections only from its own UID. Send one compact UTF-8 JSON message per line. Each message can be up to 1 MiB including the terminating LF. IDs are strings and timestamps use UTC.
+
+The daemon processes requests on the same connection in order. If a connection drops during a write, query the current state before retrying. Use the error `code` for program logic. The human-readable `message` may be in German.
 
 ```json
 {"v":1,"id":"41","method":"policy.explain","params":{"profile_id":"p-demo","path":"/src/Protected.php","operation":"write"}}
@@ -8,33 +10,43 @@ $XDG_RUNTIME_DIR/scopefs/control.sock (0600) akzeptiert nur die eigene UID. Komp
 {"v":1,"id":"42","error":{"code":"REVISION_CONFLICT","message":"Das Profil wurde inzwischen geändert.","current_revision":5}}
 ```
 
-| Methode | Parameter und Ergebnis |
-|---|---|
-| system.info, system.doctor | Version, IPC, FUSE, openat2, Laufzeit, Datenbank, verwaiste Mounts, Standardausschlüsse. recovered meldet einen unvollständig beendeten Dienstlauf. Bei fehlenden Voraussetzungen enthält mount_error den Grund. Optional prüft source einen absoluten Projektpfad und liefert source_ok=true oder einen Fehler. |
-| profile.list, session.list | Arrays mit maximal 200 Einträgen, offset und limit |
-| profile.get | profile_id oder name liefert id, revision und profile |
-| profile.save | profile nach tests/demo-profile.json, bei Änderungen profile_id und expected_revision. import=true erstellt mit Standardausschlüssen. Entfernen mit confirm_exclusions=true bestätigen. |
-| policy.selection | profile_id, expected_revision und selection mit path, dir und checked pro Auswahlgrenze. Optional change als {"read":true}, {"write":false}, {"delete":true} oder als "hide", "view" oder "edit". Liefert konfigurierte Rechte, bei Änderungen einen Vorschlag für profile.save und zusätzlich benötigte Elternregeln. |
-| share.credentials | profile_id, leerer String für Alle Projekte. Liefert user, password, revision, locked, account_number und den optionalen Projektport. Beim ersten Abruf kann ein Kennwort erzeugt werden. Der Abruf startet keine Freigabe. |
-| share.credentials.save | profile_id, expected_revision aus share.credentials, user und password. Ein leerer user wählt den Standard. Mehrere Projekte können denselben eigenen Namen mit identischem Kennwort verwenden. Der Name von Alle Projekte bleibt separat. Nur inaktiv erlaubt, sonst BUSY. Bei konkurrierenden Änderungen REVISION_CONFLICT. Liefert die gespeicherten Zugangsdaten. Anfragen und Antworten vertraulich behandeln. |
-| volume.credentials | profile_id liefert url, port, user und password eines aktiven Einzelzugangs. Antwort vertraulich behandeln und nicht protokollieren. |
-| profile.delete | profile_id, expected_revision |
-| policy.validate | profile |
-| policy.explain | profile_id oder draft, path und operation aus visible, read, write, create, delete |
-| tree.list | profile_id oder draft, path, preview, offset und limit. next ist der nächste Offset oder null. rights folgen der Reihenfolge der fünf Rechte. Hostrechte bleiben ungeprüft. |
-| session.mount | profile_id und expected_revision, bei Direktzugriff confirm_direct=true. samba=true registriert eine dauerhafte SMB-Freigabe der angegebenen Revision. Ohne shared=true startet der bisherige Einzelzugang. Das Feld samba nennt backend, account_number, state und den optionalen port. Nur der Einzelzugang enthält eine eigene url. mode gibt read_only oder direct an. path erscheint nur im Zustand active. |
-| session.revoke, session.cleanup | profile_id, optional session_id. blocked_busy bedeutet abgeschlossene Sperre bei belegtem Mount. Bei BUSY Status nachprüfen. |
-| share.start | projects enthält 1 bis 200 Objekte mit profile_id, expected_revision und bei Direktzugriff confirm_direct=true. Startet konfigurierte Projekte am gemeinsamen Server. Optional extend_network für ausdrücklich bestätigte Erweiterungen. |
-| share.stop | projects enthält Paare aus profile_id und session_id. Sperrt alle passenden Sitzungen vor der Bereinigung. Veraltete Sitzungs-IDs treffen keine Ersatzsitzung. |
-| share.status | sessions wie session.list mit offset und limit. server, network und choice beschreiben den gesamten gemeinsamen Server ohne Kennwörter. demo und gegebenenfalls external_ip kennzeichnen den isolierten Testbetrieb. |
-| network.set | sessions ist die vollständige Zuordnung von Projekt-ID zu aktiver SMB-Sitzungs-ID. network ist null für lokalen Betrieb oder ein Objekt mit interface, address und prefix für ein privates IPv4-Netz. Die Antwort bestätigt die Anforderung. Die tatsächliche Erreichbarkeit separat mit share.status prüfen. |
-| access.stats | profile_id und session_id, optional enabled als Boolean. Liefert flüchtige Zähler für FUSE-Aufrufe, getrennt nach Vorgang, Fehlern und ausgelassenen Zählungen. Ausschalten löscht die Werte. |
-| audit.list, audit.clear | profile_id, bei list zusätzlich offset und limit |
+## Methods
 
-Die Konfiguration liegt in $XDG_DATA_HOME/scopefs/scopefs.sqlite3 oder ~/.local/share/scopefs/scopefs.sqlite3. Migrationen sichern bestehende Datenbanken mit VACUUM INTO. Kein Zugriff aus Qt oder CLI auf SQLite. Verwendete Schnittstellen sind [QLocalSocket](https://doc.qt.io/qt-6/qlocalsocket.html), [QAbstractItemModel](https://doc.qt.io/qt-6/qabstractitemmodel.html) und [fuser 0.16](https://docs.rs/fuser/0.16.0/fuser/trait.Filesystem.html).
+| Method | Parameters and results |
+| --- | --- |
+| `system.info`, `system.doctor` | Reports the version, IPC version, FUSE, `openat2`, runtime and database status, orphaned mounts and default exclusions. `recovered` indicates an unclean shutdown. `mount_error` explains missing prerequisites. Pass an absolute project path as `source` to get `source_ok=true` or an error. |
+| `profile.list`, `session.list` | Use `offset` and `limit` to page through arrays of up to 200 entries. |
+| `profile.get` | Pass `profile_id` or `name` to get `id`, `revision` and `profile`. |
+| `profile.save` | Supply a `profile` in the format of [tests/demo-profile.json](../tests/demo-profile.json). Updates also require `profile_id` and `expected_revision`. Set `import=true` to create a profile with default exclusions. Confirm removal of exclusions with `confirm_exclusions=true`. |
+| `profile.delete` | Pass `profile_id` and `expected_revision`. |
+| `policy.validate` | Pass `profile` to validate it without saving. |
+| `policy.selection` | Pass `profile_id`, `expected_revision` and a `selection` with `path`, `dir` and `checked` at each selection boundary. Optional `change` values include `{"read":true}`, `{"write":false}`, `{"delete":true}`, `"hide"`, `"view"` and `"edit"`. Returns configured permissions. A change also returns a proposed profile for `profile.save` and any required parent rules. |
+| `policy.explain` | Pass `profile_id` or `draft`, plus `path` and an `operation` of `visible`, `read`, `write`, `create` or `delete`. |
+| `tree.list` | Pass `profile_id` or `draft`, plus `path`, `preview`, `offset` and `limit`. The response gives the next offset or `null` in `next`. The `rights` array uses the five operations in the order shown above. Host permissions are unchecked. |
+| `session.mount` | Pass `profile_id` and `expected_revision`. Direct access requires `confirm_direct=true`. Set `samba=true` to register a persistent SMB share for this revision. Without `shared=true`, this starts a dedicated server for the project. The response field `samba` includes `backend`, `account_number`, `state` and an optional `port`. Only a dedicated server has its own `url`. The `mode` is `read_only` or `direct`. Only an `active` session includes `path`. |
+| `session.revoke`, `session.cleanup` | Pass `profile_id` and optionally `session_id`. The status `blocked_busy` means access is blocked but the mount is still in use. If you receive `BUSY`, check the status again. |
+| `share.credentials` | Pass `profile_id`, using an empty string for **All projects**. Returns `user`, `password`, `revision`, `locked`, `account_number` and the optional project `port`. The first request may generate a password. It leaves sharing off. |
+| `share.credentials.save` | Pass `profile_id`, the revision from `share.credentials` as `expected_revision`, `user` and `password`. An empty `user` selects the default. Projects can share a custom username if their passwords match. **All projects** needs a separate name. An active share returns `BUSY`. Concurrent changes return `REVISION_CONFLICT`. Success returns the saved credentials. Keep requests and responses confidential. |
+| `volume.credentials` | Pass `profile_id` to get the `url`, `port`, `user` and `password` of an active dedicated server. Keep this response private and out of logs. |
+| `share.start` | Supply 1 to 200 objects in `projects`. Each needs `profile_id`, `expected_revision` and, for direct access, `confirm_direct=true`. Starts configured projects on the shared server. Pass `extend_network` only for an explicitly approved extension. |
+| `share.stop` | Supply pairs of `profile_id` and `session_id` in `projects`. Blocks all matching sessions before cleanup. Stale IDs cannot stop replacement sessions. |
+| `share.status` | The `sessions` array supports `offset` and `limit` as in `session.list`. The `server`, `network` and `choice` fields describe the whole shared server without passwords. The `demo` flag and optional `external_ip` identify the isolated test environment. |
+| `network.set` | Supply the complete mapping of project IDs to active SMB session IDs in `sessions`. Set `network` to `null` for local access or supply `interface`, `address` and `prefix` in a private IPv4 network object. The reply acknowledges the request. Check actual availability with `share.status`. |
+| `access.stats` | Pass `profile_id`, `session_id` and optionally a Boolean `enabled`. Returns in-memory FUSE call counts by operation, failures and missed counts. Turning counting off clears the values. |
+| `audit.list`, `audit.clear` | Both require `profile_id`. For `audit.list`, also pass `offset` and `limit`. |
 
-Mit dem optionalen Parameter `with_access: true` enthalten die Antworten auf `profile.list`, `profile.get` und `profile.save` zusätzlich `configured`. Der Wert zählt wirksame Zugriffsrechte außerhalb der reinen Wurzelregel. Der Dienst erzwingt diese Prüfung bei `share.start`. Scheitert ein Mount, widerruft er die neu angelegten Sitzungen anhand ihrer IDs. Die Bereinigung kann bei offenen Handles ausstehen. Der Gruppenstart bestätigt zunächst die Mounts, die Plattform stellt SMB anschließend asynchron bereit. Erst der Abgleich der Sitzungsliste mit dem veröffentlichten Server und dem Netzstatus erlaubt die Anzeige einer Adresse.
+## Starting shares
 
-Neue Gruppen starten lokal. Um ein bereits freigegebenes Netz beizubehalten, muss `extend_network` dem zuletzt bestätigten `choice` einschließlich aller bisherigen Sitzungs-IDs entsprechen. Der Dienst überprüft den Stand vor und nach den Mounts. Er übernimmt ausschließlich die neu gestarteten IDs. Ohne diese Bestätigung endet die alte Netzfreigabe. Ein einzelner Widerruf kann die bereits bestätigte Menge verkleinern.
+Pass `"with_access": true` to `profile.list`, `profile.get` or `profile.save` to include the Boolean `configured`. It indicates whether the profile grants effective access beyond the rule for the root itself. The daemon enforces this check on `share.start`.
 
-Schema 4 führt die Markierung für einen laufenden Dienst ein. Schema 5 übernimmt den bisherigen Einzelport als stabile Kontonummer und hält `port` getrennt davon optional. Neue Kontonummern liegen oberhalb von 24481. Ein Wechsel des Betriebsmodus behält Kontonummer, individuellen Namen und Kennwort bei. Nur unveränderte, aktivierte Revisionen dürfen nach einem sauberen Dienstende wieder anlaufen. Bei einem unterbrochenen Lauf verwirft der Dienst vor dem Start alle Wiederanlaufrechte. Ein Fehler `REVOKE_PERSIST` bedeutet, dass der Zugriff bereits gesperrt wurde, die Speicherung aber fehlgeschlagen ist.
+If a mount fails, the daemon revokes the newly created sessions by ID. Open handles may delay cleanup. A successful group start confirms the mounts. The platform then prepares SMB asynchronously. Show an address only after matching the sessions against the published server and network status.
+
+New groups start locally. To keep an approved network when adding projects, pass the last confirmed `choice` as `extend_network`, including all previous session IDs. The daemon checks the state before and after mounting and adds only the newly started IDs. Without confirmation, the existing network share closes. Revoking one session can shrink the approved set.
+
+## Storage and recovery
+
+The daemon stores configuration in `$XDG_DATA_HOME/scopefs/scopefs.sqlite3`, defaulting to `~/.local/share/scopefs/scopefs.sqlite3`. Migrations back up existing databases with `VACUUM INTO`. Neither the Qt app nor the CLI accesses SQLite directly. The implementation uses [QLocalSocket](https://doc.qt.io/qt-6/qlocalsocket.html), [QAbstractItemModel](https://doc.qt.io/qt-6/qabstractitemmodel.html) and [fuser 0.16](https://docs.rs/fuser/0.16.0/fuser/trait.Filesystem.html).
+
+Schema 4 introduced a flag for a running daemon. Schema 5 preserves each former dedicated port as a stable account number and stores the optional `port` separately. New account numbers start above 24481. Switching server modes preserves the account number, custom username and password.
+
+Only enabled, unchanged revisions can restart after a clean shutdown. After an interrupted run, the daemon clears all restart permissions before starting. The error `REVOKE_PERSIST` means access is already blocked but the daemon could not save the revocation.

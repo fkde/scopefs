@@ -1,84 +1,102 @@
-# Projekte in ScopeFS
+# Sharing projects in ScopeFS
 
-Ein Projekt umfasst einen Quellordner, seine Ausschlüsse und die Zugriffsregeln. Projekte dürfen sich während einer Freigabe weder überschneiden noch dieselbe Quelle verwenden. In der CLI heißt der Datensatz weiterhin `profile`.
+A project consists of a source folder, exclusions and access rules. Active projects must have distinct, non-overlapping source folders. The CLI calls a project record a `profile`.
 
-## Ansicht wechseln
+**Write access changes the original files immediately.** Start with a copy. Give an independently isolated agent only the filtered view or its own project account. Review the [security boundaries](security.md) before sharing.
 
-Das Zahnrad sitzt in der Minimalansicht direkt links neben dem **Plus** und in der vollständigen Ansicht unten links. Klicke darauf und wähle unter **Einstellungen → Darstellung → Ansicht** die gewünschte Ansicht. Mit **Zurück** oder **Esc** öffnest du sie. ScopeFS merkt sich die Auswahl für den nächsten Start. Rechte und laufende Freigaben bleiben beim Wechsel unverändert.
+[Share a project](#share-a-project) · [Change credentials](#change-credentials) · [Setup and updates](#setup-and-updates) · [LAN access](#lan) · [Connection checks](#check-the-connection)
 
-Öffnest du die Einstellungen aus der Minimalansicht, blendet ScopeFS den Inhalt kurz aus, vergrößert das Fenster in einem Schritt und blendet die Einstellungen ein. Mit **Zurück** oder **Esc** kehrst du auf demselben Weg zur bisherigen Fenstergröße zurück. Unter **Darstellung** kannst du das Ein- und Ausblenden mit **Animationen reduzieren** ausschalten.
+## Switch views
 
-Die vollständige Ansicht und die Einstellungen öffnen sich zunächst in der kleinsten Fenstergröße, in der alle Bedienelemente Platz haben. Das gilt beim Programmstart und beim Wechsel aus der Minimalansicht. Die Mindestgröße richtet sich nach dem Inhalt, der Schrift und dem verfügbaren Bildschirmplatz. Auf sehr kleinen Bildschirmen kannst du bei Bedarf scrollen.
+Select the gear icon, then **Settings → Appearance → View**. In Minimal view the gear sits just left of the plus button. In Full view it is in the lower left. Choose a view and select **Back** or press **Esc**. ScopeFS remembers your choice across launches. Switching views keeps permissions and active shares intact.
 
-Wenn du das Fenster in einer dieser Ansichten selbst vergrößerst oder maximierst, merkt sich ScopeFS das während der Sitzung. Die Minimalansicht und die vollständige Ansicht behalten jeweils ihre eigene Fenstergröße. Öffnest du die Einstellungen aus der vollständigen Ansicht, bleibt das Fenster in seiner aktuellen Größe.
+- **Full** is the default. Set permissions, preview what the agent can see and review activity.
+- **Minimal** shows shares in a narrow window. Use the switches to start and stop sharing. ScopeFS skips loading the file tree and counting files in this view.
 
-### Fenster bedienen
+New projects start with access blocked. Select **Set permissions** to open the project in Full view. You can switch back to Minimal after setup.
 
-Oben rechts findest du im Hauptfenster und in den Dialogen **Minimieren**, **Maximieren** oder **Wiederherstellen** und **Schließen**. Ein Doppelklick oben im freien Bereich wechselt ebenfalls zwischen maximierter und normaler Größe. Ziehe dort, um das Fenster zu verschieben. An den Kanten und Ecken kannst du seine Größe ändern. Minimierst du einen Dialog, wird auch das zugehörige Hauptfenster minimiert.
+### Window controls
 
-### Ansichten
+Use **Minimize**, **Maximize** or **Restore**, and **Close** in the upper right of the main window and dialogs. Double-click empty space at the top to toggle maximization or drag there to move the window. Drag edges or corners to resize. Minimizing a dialog also minimizes its main window.
 
-- **Vollständig** ist die Voreinstellung. Hier kannst du Rechte vergeben, die Agentenansicht prüfen und das Protokoll öffnen.
-- **Minimal** zeigt die Freigaben in einem schmalen Fenster. Mit den Schaltern startest und beendest du Freigaben. ScopeFS lädt in dieser Ansicht keinen Dateibaum und zählt keine Dateien.
+At launch and when leaving Minimal view, Full view and Settings start at the smallest size that fits their controls. The minimum size depends on the content, font and available screen space. You can scroll on small screens.
 
-Ein neues Projekt bleibt zunächst gesperrt. **Rechte festlegen** öffnet die vollständige Ansicht für dieses Projekt. Nach der Einrichtung kannst du wieder zur Minimalansicht wechseln.
+ScopeFS remembers resizing and maximization for the session. Minimal and Full views keep separate sizes. Opening Settings from Full view keeps the current size. From Minimal view, the contents fade out, the window expands in one step and Settings fades in. **Back** or **Esc** reverses the transition and restores the previous size. To disable fading, select **Appearance → Reduce motion**.
 
-## Bedienung
+## Share a project
 
-1. Über das **Plus** neben **Ordner** einen Projektordner hinzufügen. Name und Ignorefile prüfen. Das Projekt bleibt zunächst aus.
-2. Unter **Dateien** rechts in der Zeile **Kein Zugriff**, **Lesen** oder **Bearbeiten** wählen. **Löschen und Verschieben** wird separat vergeben. Für mehrere Einträge die Kästchen markieren und **Rechte ändern** öffnen. Erst die Wahl im Menü ändert die Regeln.
-3. Die **Agentenansicht** prüfen. Den Schalter links neben dem Projektnamen einschalten. Du kannst mehrere Schalter direkt nacheinander einschalten, auch während Samba startet. In der Liste **Ordner** schaltet auch die **Leertaste** die ausgewählte Freigabe ein oder aus. Schreibrechte greifen direkt auf die Originaldateien zu.
-4. Einen freigegebenen Ordner auswählen. Oben rechts steht sein Verbindungsstatus. Sobald die SMB-Adresse feststeht, erscheint daneben das Kopiersymbol für die vollständige Adresse. Ein Häkchen bestätigt den Kopiervorgang. Bei Bedarf unter **Netzwerk …** ein vertrauenswürdiges privates IPv4-Netz für alle aktiven Projekte auswählen. Unter **Einstellungen → Zugangsdaten** das zugehörige Konto wählen. Das persönliche Konto **Alle Projekte** gehört nur dem Eigentümer.
-5. Den Schalter ausschalten, um nur dieses Projekt zu sperren. **Alle Freigaben beenden** oder **Strg+Umschalt+D** beendet alle SMB-Freigaben. Lokale CLI-Ansichten bleiben dabei erhalten.
+1. Select the plus button next to **Folders** and add a project folder. Check the name and [ignore file](#ignore-file). Sharing stays off.
+2. In **Files**, use the arrow on the right of a row to choose **No access**, **Read** or **Edit**. Grant **Delete and move** separately. To change several items, check their boxes and open **Change permissions**. Checking boxes alone leaves the rules unchanged.
+3. Check **Agent view**. Turn on the switch to the left of the project name. You can turn on several switches in succession, even while Samba starts. In **Folders**, **Space** toggles the selected share.
+4. Select a shared folder. Check the connection status in the upper right. Once the SMB address is ready, select the copy icon beside it to copy the full address. A check mark confirms the copy. For LAN access, choose a trusted private IPv4 network under **Network …** for all active projects. Select the appropriate account under **Settings → Credentials**. Keep the personal **All projects** account for yourself.
+5. Turn off a project's switch to block access to that project. **Stop all shares** or **Ctrl+Shift+D** stops all SMB shares and leaves local CLI views open.
 
-In beiden Ansichten erscheinen die Aktionen, sobald du die Maus über ein Projekt bewegst. Jedes Symbol gilt für seine Zeile, auch wenn ein anderes Projekt ausgewählt ist. Im Tooltip steht die Aktion über dem Projektnamen. Am Schalter siehst du den Status und ob ein Klick die Freigabe startet oder beendet. Für die Tastenkürzel wählst du das Projekt in der Liste aus.
+Hover over a project in either view to show its actions. Each icon acts on its own row even when another project is selected. Tooltips show the action above the project name. The switch shows status and whether clicking it will start or stop sharing. Select a project in the list before using keyboard shortcuts.
 
-- Das **Dateisymbol mit Minuszeichen** öffnet das [Ignorefile](#ignorefile) (**Strg+I**). Während einer Freigabe kannst du es nur ansehen.
-- Mit dem **Stift** benennst du ein inaktives Projekt um (**F2**).
-- Mit dem **Papierkorb** entfernst du ein inaktives Projekt aus ScopeFS (**Entf**). Nach Bestätigung löscht ScopeFS die Regeln, Zugangsdaten und das Protokoll des Projekts. Die Dateien bleiben erhalten.
+| Action | Shortcut | Effect |
+| --- | --- | --- |
+| Document with a minus sign | **Ctrl+I** | Open the ignore file. It is read-only while sharing. |
+| Pencil | **F2** | Rename an inactive project. |
+| Trash | **Delete** | Remove an inactive project from ScopeFS. After confirmation, ScopeFS deletes the project's rules, credentials and activity log. All project files stay in place. |
 
-Für eine rein lokale CLI-Ansicht bleibt der Schalter aus. Diese Ansicht lässt sich mit **Lokale Ansicht beenden** schließen. Schlägt das Einbinden eines weiteren Ordners fehl, bleiben die bisherigen Freigaben aktiv. Ein gestarteter Mount ist noch keine bestätigte SMB-Verbindung. Scheitert der Serverstart, die betroffenen Freigaben beenden oder Samba über die Zugangsdaten neu starten.
+A local CLI view leaves the switch off. Select **Close local view** to close it. If mounting an additional folder fails, existing shares stay active. A successful mount alone does not confirm SMB availability. If the server fails to start, stop the affected shares or [restart Samba](#startup-and-availability) in **Credentials**.
 
-Bewege die Maus unter **Dateien** oder in der **Agentenansicht** über einen Eintrag. Der Tooltip zeigt für jedes Recht, ob es erlaubt ist und welche Regel dafür gilt. Bei ausgeschlossenen Einträgen siehst du unter **Dateien** das passende Muster aus dem Ignorefile.
+### Check visibility and file counts
 
-Unter der Dateiliste zeigt **Dateien gesamt** alle von ScopeFS erfassten Dateien an, auch in zugeklappten und ausgeschlossenen Ordnern. Ordner selbst zählen nicht mit. **In der Agentenansicht** zeigt vor dem Freigeben, wie viele Dateien ein Agent auflisten kann. Bei bereitgestellter Freigabe heißt diese Zahl **Freigegeben**. Auch ein sichtbarer Dateiname ohne Leserecht zählt. Ist ein übergeordneter Ordner verborgen oder nicht auflistbar, zählen die Dateien darin nur zur Gesamtzahl.
+Hover over an item in **Files** or **Agent view** to see each permission, whether it is allowed and the rule that determines it. For excluded items, **Files** shows the matching pattern.
 
-Beim Ordnerwechsel und nach dem Speichern von Regeln oder Ausschlüssen zählt ScopeFS im Hintergrund neu. Nach externen Dateiänderungen aktualisiert **F5** die Liste und beide Zahlen. **Unvollständig** bedeutet, dass ScopeFS Einträge überspringen musste, etwa bei nicht unterstützten Links oder unzugänglichen Unterordnern.
+- **Total files** includes all files ScopeFS counted, even in collapsed and excluded folders. Folders themselves do not count.
+- **In agent view** counts files the agent can list before you start sharing. Once the share is ready, the label changes to **Shared**. Visible filenames count even without read permission. Files under hidden or unlistable parent folders count only toward the total.
+- **Incomplete** means ScopeFS had to skip items such as unsupported links or inaccessible subfolders.
 
-Das Kästchen im Baum markiert einen Eintrag für eine gemeinsame Aktion. Bei Ordnern umfasst das auch noch ungeladene und künftige Kinder. Ein Strich steht für eine Teilauswahl. Der Pfeil rechts öffnet die Rechte für genau diese Zeile, unabhängig von anderen Markierungen. **Lesen** nimmt Schreib-, Erstell- und Löschrechte zurück. **Bearbeiten** erlaubt Lesen, Schreiben und Erstellen. Explizite Einschränkungen an Kindern bleiben bei diesen beiden Vorlagen erhalten. Unter **Einzelne Rechte** lassen sich auch benutzerdefinierte Regeln für die gesamte Auswahl setzen. Ausschlüsse haben immer Vorrang.
+ScopeFS recounts in the background when you switch folders or save rules or exclusions. After external changes, press **F5** to refresh the list and both counts.
 
-Das Menü zeigt zusätzlich benötigte Elternordner an und bittet vor Änderungen um Zustimmung. Schreiben kann Dateien leeren. Für das Speichern über eine neue Datei gelten [zusätzliche Prüfungen](security.md#dateioperationen). Ein Rechtsklick oder die Eingabetaste öffnet das Menü für die Markierung. Bei geänderten Ausschlüssen wird die Markierung zurückgesetzt.
+### Set permissions
 
-Unter **Protokoll** stehen Verwaltungsereignisse in Ortszeit. Während der Freigabe kannst du **Dateizugriffe für diese Sitzung zählen** einschalten. Die Zahlen beziehen sich auf FUSE-Aufrufe aller Clients und keine bestimmten Benutzer. Mehrere Aufrufe können zu einer Datei gehören. Beim Ausschalten oder Sitzungsende verschwinden die Zähler.
+A checkbox selects an item for a group action. Selecting a folder includes unloaded and future descendants. A dash indicates a partial selection. The arrow on the right always opens permissions for that row alone.
 
-## Statussymbol und Tastenkürzel
+- **Read** removes write, create and delete permissions.
+- **Edit** allows reading, writing and creating.
+- Both presets retain explicit restrictions on children. Use **Individual permissions** for custom rules across the selection. Exclusions always take precedence.
 
-Ein Klick auf das ScopeFS-Symbol in der Leiste zeigt die aktiven SMB-Freigaben. Der grüne Haken steht für eine bereitgestellte Freigabe, auch wenn gerade kein Client verbunden ist. Ein graues Symbol bedeutet, dass keine Freigabe aktiv ist. Ein orangefarbenes Ausrufezeichen weist auf ein Problem hin.
+The menu shows which parent folders need additional permissions and asks for approval before changing them. **Write permission allows files to be emptied.** Saving through a replacement file requires [additional checks](security.md#file-operations).
 
-- Im Menü den Projektnamen wählen. **Projekt anzeigen** öffnet das Projekt in ScopeFS. **Freigabe deaktivieren** beendet nur diese Freigabe. Der gemeinsame SMB-Server wird dabei neu aufgebaut. Bei den übrigen Freigaben kann eine erneute Verbindung erforderlich sein.
-- **Alle Freigaben deaktivieren** oder **Strg+Umschalt+D** im Hauptfenster beendet alle SMB-Freigaben. Die lokalen CLI-Einbindungen bleiben bestehen. Offene Dateien vorher speichern.
-- Bei verfügbarer Leiste blendet das Schließen des Fensters die Oberfläche aus. **ScopeFS öffnen** oder ein erneuter Start bringt sie zurück. **ScopeFS beenden** schließt die Oberfläche einschließlich des Statussymbols. Die Freigaben laufen weiter, bis du sie deaktivierst.
+Right-click or press **Enter** to open the menu for the selection. Changing exclusions clears the selection.
 
-GNOME benötigt die aktive Erweiterung [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/) oder eine gleichwertige Integration. Ohne unterstützte Leiste schließt das Fenster die Anwendung. Die Freigaben sind beim nächsten Start wieder sichtbar.
+### Review activity
 
-Für ein systemweites Tastenkürzel in den Tastatureinstellungen des Desktops einen eigenen Kurzbefehl anlegen. Als Befehl `scopefsctl revoke-shares` und eine freie Tastenkombination wählen. Das funktioniert auch bei geschlossener Oberfläche. ScopeFS belegt selbst keine systemweite Kombination.
+**Activity** shows administrative events in local time. While sharing, enable **Count file operations for this session** to count FUSE calls from all clients together. One file can generate multiple calls. Turning counting off or ending the session clears the counters.
 
-## Zugangsdaten ändern
+## Tray icon and keyboard shortcuts
 
-Das Zahnrad öffnet **Darstellung**. Links unter **Zugangsdaten** das gewünschte Projekt auswählen. Bei **Schreibgeschützt** lässt sich der Zugang kopieren. Mit **Zurück** oder **Esc** kehrst du zur Ordnerliste zurück. Zum Ändern offene Dateien schließen und den Schalter neben dem Projekt ausschalten. Das Trennen im Dateimanager allein beendet die Freigabe auf dem Server nicht.
+Click the ScopeFS tray icon to see active SMB shares. A green check mark indicates a ready share, even if no client is connected. Gray means no active shares. An orange exclamation mark indicates a problem.
 
-- Inaktive Projekte bleiben **Bearbeitbar**, auch wenn andere freigegeben sind. Das Konto **Alle Projekte** lässt sich nur ändern, wenn keine SMB-Freigabe aktiv ist.
-- **Speichern** wird nach einer Änderung aktiv. **Abbrechen** verwirft den Entwurf. Die Änderung gilt beim nächsten Einschalten der Freigabe. Projekt, Dateirechte und Ausschlüsse bleiben erhalten.
-- Ein leerer Benutzername verwendet den Standard (`owner` für die Übersicht, `vol` plus Nummer für ein Projekt). Die Nummer steht erst nach der ersten Freigabe fest. Eigene Namen beginnen mit a–z und dürfen bis zu 31 Kleinbuchstaben, Ziffern, Bindestriche und Unterstriche enthalten. Systemnamen und automatische Kontonamen sind reserviert.
-- **Ein Konto für mehrere Projekte** lässt sich einrichten, indem du bei jedem gewünschten Projekt denselben eigenen Benutzernamen und dasselbe Kennwort speicherst. Bei unterschiedlichen Kennwörtern bleibt die bisherige Zuordnung bestehen. Für **Alle Projekte** ist ein separater Name erforderlich.
-- Ein gemeinsamer Login öffnet alle zugeordneten aktiven Freigaben. Jedes Projekt behält seine eigenen Rechte und Ausschlüsse. Für getrennte Agenten verwende unterschiedliche Konten mit eigenen Kennwörtern. Um ein Projekt wieder zu trennen, gib ihm im inaktiven Zustand einen anderen Namen im Feld **Benutzername** und ein neues Kennwort.
-- Das Kennwort darf bis zu 96 UTF-8-Bytes lang sein. Leere Kennwörter und Steuerzeichen sind ausgeschlossen. Leerzeichen zählen mit.
-- Für Freigaben im LAN empfehlen wir die zufällig erzeugten Kennwörter. Verwende besonders für **Alle Projekte** ein eigenes Kennwort, damit ein Projektzugang keinen Zugriff über das persönliche Konto ermöglicht.
-- Die Adresse bleibt gleich. Bei der nächsten Anmeldung ein eventuell gespeichertes Kennwort aktualisieren.
+- Choose a project in the menu. **Show project** opens it in ScopeFS. **Stop sharing** stops that share and rebuilds the shared SMB server. Clients using other shares may need to reconnect.
+- Save open files before choosing **Stop all shares** or pressing **Ctrl+Shift+D** in the main window. Local CLI mounts stay open.
+- With a supported tray, closing the window hides the app. **Open ScopeFS** or launching the app again brings it back. **Quit ScopeFS** closes the desktop app and tray icon. **Shares stay active until you stop them.**
 
-## Ignorefile
+GNOME requires the [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/) extension to be enabled or an equivalent integration. Without a supported tray, closing the window quits the app. Active shares appear again at the next launch.
 
-Jedes Projekt hat ein eigenes **Ignorefile**. Trage ein Muster pro Zeile ein. Für ein PHP-Projekt eignen sich zum Beispiel folgende Ergänzungen.
+To set up a system-wide shortcut, add a custom command in your desktop's keyboard settings. Assign `scopefsctl revoke-shares` to an unused key combination. It works even when the app is closed. ScopeFS reserves no system-wide shortcut.
+
+## Change credentials
+
+Select the gear icon to open **Appearance**, then select a project under **Credentials** on the left. You can copy credentials marked **Read-only**. Use **Back** or **Esc** to return to the folder list.
+
+Before editing, close open files and turn off the project's switch. Disconnecting in your file manager leaves the server share active. Inactive projects remain **Editable** while others are shared. To edit **All projects**, stop all SMB shares.
+
+- **Save** becomes available after a change. **Cancel** discards your edits. Saved credentials take effect the next time you share. The project, permissions and exclusions stay intact.
+- Leave **Username** empty to use the default. The overview uses `owner`. Projects use `vol` followed by a number assigned on first share. Custom names must start with a–z and may contain up to 31 lowercase letters, digits, hyphens and underscores in total. System names and automatically assigned account names are reserved.
+- Passwords can contain up to 96 UTF-8 bytes, including spaces. Empty passwords and control characters are prohibited. Use the randomly generated passwords for LAN sharing. Give **All projects** its own password to prevent a project login from granting access through your personal account.
+- The address stays the same. Update any saved password when you next sign in.
+
+To use one account for several projects, save the same custom username and password for each. If passwords differ, the existing assignment stays in place. **All projects** requires a separate name.
+
+A shared login opens every active share assigned to it. Each project keeps its own permissions and exclusions. Use separate accounts and passwords for separate agents. To split a project from a shared account, stop sharing it and enter a different **Username** and a new password.
+
+## Ignore file
+
+Each project has its own **Ignore file**. Enter one pattern per line. A PHP project might use these additional patterns.
 
 ```gitignore
 .env
@@ -88,11 +106,16 @@ Jedes Projekt hat ein eigenes **Ignorefile**. Trage ein Muster pro Zeile ein. F�
 /local.json
 ```
 
-Der Editor verwendet eine Teilmenge der [Muster aus gitignore](https://git-scm.com/docs/gitignore). Namen ohne Schrägstrich gelten auf jeder Ebene. Ein führender oder innerer Schrägstrich verankert das Muster am Projektanfang. `*` und `?` wirken innerhalb eines Segments, `**` über Verzeichnisebenen hinweg. Treffer sperren auch alle Kinder. Ein abschließender Schrägstrich sperrt vorsichtshalber auch gleichnamige Dateien. Leerzeilen und Kommentarzeilen werden im Editor verworfen. Ausnahmen mit `!` sind deaktiviert. Explizite Freigaben können Ausschlüsse nicht überschreiben.
+The editor supports a subset of [gitignore patterns](https://git-scm.com/docs/gitignore).
 
-**Groß- und Kleinschreibung.** Für Ausschlüsse spielt die Schreibweise auch bei bestehenden Profilen keine Rolle. `.env*` erfasst `.ENV` und `.Env.local`, `*.log` auch `SERVER.LOG`. Der Vergleich verwendet für Nicht-ASCII-Buchstaben die Unicode-Kleinschreibung ohne Normalisierung. Unterschiedliche Zeichenfolgen wie `ß` und `ss` können verschieden bleiben. Bei negierten Zeichenklassen bleiben bisherige Treffer vorsorglich gesperrt. Exakte Rechte auf `/src` gelten nur dort, nicht für `/Src`.
+- Names without a slash match at any depth. A leading or internal slash anchors the pattern to the project root.
+- `*` and `?` work within one path segment. `**` spans folder levels.
+- A match blocks all descendants. A trailing slash also blocks files with the same name as a precaution.
+- The editor discards blank lines and comments. Exceptions using `!` are disabled. Explicit permissions cannot override exclusions.
 
-**Standardliste.** Neue Projekte und Importe erhalten die folgenden Muster. Vorhandene Listen bleiben beim Update unverändert. Prüfe bei älteren Profilen insbesondere die letzten drei Zeilen und ergänze fehlende Muster, bevor du die Freigabe einschaltest.
+**Exclusions ignore case**, including in existing profiles. For example, `.env*` matches `.ENV` and `.Env.local`, and `*.log` matches `SERVER.LOG`. For non-ASCII letters, ScopeFS uses Unicode lowercase without normalization. Sequences such as `ß` and `ss` can remain distinct. With negated character classes, earlier matches stay blocked as a precaution. Exact path permissions remain case-sensitive. A permission on `/src` does not apply to `/Src`.
+
+**Default exclusions** apply to new projects and imports. Updates preserve existing lists. Check the last three patterns in particular and add any missing ones to older profiles before sharing.
 
 ```gitignore
 **/.env*
@@ -105,47 +128,74 @@ Der Editor verwendet eine Teilmenge der [Muster aus gitignore](https://git-scm.c
 **/.npmrc
 ```
 
-Die Ausschlüsse stehen in der privaten ScopeFS-Datenbank. Während der Freigabe bleiben sie einsehbar und schreibgeschützt. ScopeFS ändert keine `.gitignore` im Projekt und lädt keine Regeln aus einem vom Agenten beschreibbaren Ordner. **Übernehmen** im Dialog prüft die Liste und aktualisiert die Ansicht. Das Hauptfenster hat keinen Entwurfsmodus.
+ScopeFS stores exclusions in its private database. You can view them while sharing, but editing is disabled. ScopeFS leaves the project's `.gitignore` untouched and never loads rules from a folder the agent can write to. **Apply** validates the list and updates the view. The main window has no draft mode.
 
-## Betrieb
+## Setup and updates
 
-Auf Ubuntu 24.04 und Manjaro genügt es, das Paket zu installieren und **ScopeFS** im Anwendungsmenü zu öffnen. Die Ersteinrichtung baut das lokale Samba-Image automatisch und aktiviert die beiden Benutzerdienste. Sie läuft unter dem angemeldeten Konto. Sie benötigt beim ersten Start Internetzugriff auf Docker Hub und die Ubuntu-Paketquellen. Fehlt das Image oder ändert sich das Baurezept, erstellt ScopeFS es beim nächsten Start neu.
+On Ubuntu 24.04 and Manjaro, install the package and open **ScopeFS** from the application menu. First launch automatically builds the local Samba image and enables both user services under your account. The initial build needs internet access to Docker Hub and the Ubuntu package repositories. If the image is missing or the build instructions change, ScopeFS rebuilds it at the next launch.
 
-**Voraussetzungen.** Eine systemd-Benutzersitzung, FUSE 3, ein Kernel mit `openat2` und rootless Podman mit zugewiesenen Sub-UIDs und Sub-GIDs sind erforderlich. Der Paketmanager installiert die benötigten Programme. Für den lokalen SMB-Server muss TCP-Port 445 frei sein. Die Einrichtung ändert weder die Firewall noch die systemweiten ID-Bereiche.
+### Requirements
 
-**Sicherheitsupdates.** Der Paketmanager des Hosts aktualisiert das lokal gebaute Image nicht. Für einen vorzeitigen Neubau alle Freigaben schließen, ScopeFS beenden und die Benutzerdienste stoppen. Das unbenutzte Image mit `podman image rm localhost/scopefs-samba:1` entfernen und ScopeFS erneut öffnen.
+ScopeFS needs a systemd user session, FUSE 3, a kernel with `openat2` and rootless Podman with assigned subordinate UIDs and GIDs. The package manager installs the required programs. The local SMB server needs TCP port 445. Setup leaves your firewall and system-wide ID ranges unchanged.
 
-Im Paket sind das Containerfile und die zugehörigen Konfigurationsdateien enthalten. Eine vorhandene Samba-Installation wird nicht geändert. Ohne lokales Image zeigt **Fehler** einen fehlgeschlagenen Start an. Das Benutzerjournal und `podman ps` helfen bei der Diagnose. Die gefilterte FUSE-Sitzung kann dabei weiterhin aktiv sein. Den Projektschalter ausschalten, die Ursache beheben und die Freigabe wieder einschalten.
+### Samba image updates
 
-Die Oberfläche nutzt standardmäßig nur den gemeinsamen rootless Samba-Container. Er trennt Projektkonten mit Samba-Berechtigungen und erhält die gefilterten Ansichten. Der Server verlangt verschlüsseltes SMB 3. Wer einen eigenen lokalen Container pro Projekt benötigt, verwendet weiterhin [session.mount mit samba=true](ipc.md). Dieser Einzelzugang verwendet den Benutzernamen `agent` und einen der 32 reservierten Loopback-Ports 24450 bis 24481. Für streng getrennte Server zusätzlich den gemeinsamen Dienst deaktivieren.
+The host package manager does not update the locally built image. To rebuild it early for security updates, stop all shares and quit ScopeFS. Run these commands to stop both user services and remove the unused image, then reopen ScopeFS.
 
-Der Portbereich begrenzt nur Einzelzugänge. Bestehende Kontonummern bleiben beim Wechsel zum gemeinsamen Server erhalten. Ein vorheriger Einzelport wird bei diesem Wechsel frei. Automatische Namen neuer Projekte beginnen bei `vol24482`. Auch nach einem Widerruf bleibt das Konto für dieselbe Projekt-ID erhalten.
+```bash
+systemctl --user stop scopefs-platform scopefsd
+podman image rm localhost/scopefs-samba:1
+```
 
-Nach einem sauberen Dienstende werden nur ausdrücklich freigegebene, unveränderte Revisionen lokal wieder aufgenommen. Normale CLI-Ansichten bleiben aus. Nach einem Absturz oder fehlgeschlagener dauerhafter Speicherung eines Widerrufs müssen die Projekte erneut freigegeben werden. Ein Widerruf sperrt neue Dateizugriffe. Kopien und Caches der Clients bleiben bestehen.
+The package includes the Containerfile and corresponding configuration files. An existing Samba installation stays unchanged. If the local image is missing and startup fails, ScopeFS shows **Error**. Check the user journal and `podman ps`. The filtered FUSE session may still be active. Turn off the project switch, fix the cause and turn sharing back on.
 
-## Start und Verfügbarkeit
+### Server modes and recovery
 
-Für eine kopierbare SMB-Adresse müssen die Projektfreigaben und der gemeinsame SMB-Server dieselben laufenden Sitzungen melden. Nach einem abgebrochenen VM-Start erkennt ScopeFS den gestoppten, für die automatische Entfernung vorgesehenen eigenen Servercontainer und gibt dessen Namen vor dem Neustart frei. Laufende und fremde Container bleiben bestehen.
+By default, the desktop app uses one shared rootless Samba container. Samba permissions separate project accounts within the filtered views. The server requires encrypted SMB 3.
 
-Fehlt die Bestätigung nach 15 Sekunden, zeigt ScopeFS **Fehler** an. Unter **Einstellungen → Zugangsdaten** kann der gemeinsame Server mit **Samba neu starten** neu gestartet werden. Die Projektregeln und Kennwörter bleiben erhalten. Bei anhaltenden Fehlern das Protokoll mit `journalctl --user -u scopefs-platform -n 30` prüfen.
+For a separate local container per project, use [session.mount with samba=true](ipc.md). Each dedicated server uses the username `agent` and one of 32 reserved loopback ports from 24450 through 24481. For strict server separation, also disable the shared service.
+
+The port range limits dedicated servers only. Switching to the shared server preserves existing account numbers and releases the previous dedicated port. Automatic names for new projects start at `vol24482`. The account stays associated with the same project ID after revocation.
+
+After a clean shutdown, only explicitly shared, unchanged revisions resume locally. Ordinary CLI views stay off. After a crash or a failure to save a revocation, you must share the projects again. Revocation blocks new file access. Client copies and caches remain.
+
+## Startup and availability
+
+ScopeFS lets you copy an SMB address once the project shares and the shared SMB server report the same active sessions. After an interrupted VM startup, ScopeFS recognizes its own stopped server container marked for automatic removal and frees its name before restarting. Running containers and containers belonging to other applications remain untouched.
+
+If confirmation is missing after 15 seconds, ScopeFS shows **Error**. Select **Settings → Credentials → Restart Samba** to restart the shared server. Project rules and passwords stay intact. If the problem persists, check `journalctl --user -u scopefs-platform -n 30`.
 
 ## LAN
 
-Beim Einschalten des ersten Projekts startet der Server auf dem Linux-PC lokal. Erst unter **Netzwerk …** ein privates IPv4-Netz anhand von Schnittstelle, Adresse und Präfix auswählen. Die Auswahl gilt für alle aktiven SMB-Projekte. Ein zusätzliches Projekt benötigt eine ausdrückliche Bestätigung, bevor es im gewählten Netz erreichbar wird. **Nur dieser Rechner** beendet den Netzwerkzugriff auch bei laufender Freigabe. Die lokale Adresse bleibt verfügbar.
+The first share starts locally on the Linux computer. To enable LAN access, open **Network …** and select a private IPv4 network by interface, address and prefix. The selection applies to all active SMB projects. Each additional project needs explicit confirmation before it becomes available on the selected network. **This computer only** ends network access while keeping the local address available.
 
-1. Unter **Einstellungen → Zugangsdaten** entweder **Alle Projekte** für die persönliche Übersicht oder ein aktives Projekt wählen. Die Übersicht ist schreibgeschützt. Ein Projektkonto kann für mehrere ausgewählte Projekte gelten.
-2. Die **SMB-Adresse** kopieren, etwa `smb://192.168.1.42/Example`. Der Linux-PC und alle Clients im selben privaten Netz verwenden dieselbe Adresse. Benutzername und Kennwort stehen separat.
-3. Die Adresse im Dateimanager öffnen und mit dem angezeigten Konto anmelden. Vor einem Kontowechsel die bestehenden Verbindungen zum Server schließen. Die Netzwerkerkennung kann zusätzlich **ScopeFS** anzeigen.
-4. Das Ausschalten des Projektschalters sperrt das Projekt lokal und im Netz. Das Schließen des Fensters lässt die Sitzungen bestehen.
+1. In **Settings → Credentials**, choose **All projects** for your personal read-only overview or select an active project. One project account can cover multiple selected projects.
+2. Copy the **SMB address**, for example `smb://192.168.1.42/Example`. The Linux computer and clients on the same private network can use the same address. ScopeFS lists the username and password separately.
+3. Open the address in your file manager and sign in with the displayed account. Close existing connections to the server before switching accounts. Network discovery may also list **ScopeFS**.
+4. Turn off the project switch to block the project both locally and on the network. Closing the window leaves sessions active.
 
-Ohne passende IPv4-Adresse bleibt ScopeFS lokal erreichbar. Nach Verlust der gewählten Adresse oder Neustart des Dateisystemdienstes das Netz bei Bedarf erneut auswählen. Vor dem Wechsel in ein fremdes Netz die Sitzung beenden, da andere Netze dieselben Adressen verwenden können. Die automatische Erkennung verwendet mDNS. Bei aktiver Firewall TCP 445 aus dem lokalen Netz und für die Erkennung mDNS über UDP 5353 auf der betreffenden Schnittstelle prüfen. Gast-WLAN mit Client-Isolation kann Verbindungen blockieren. Keine Router-Portfreigabe einrichten.
+Without a suitable IPv4 address, ScopeFS stays available locally. Select the network again if you lose the selected address or restart the filesystem service. **Stop sharing before switching to an unfamiliar network.** Different networks can use the same addresses.
 
-Der Server beschränkt die Auflistung anhand von [Samba-Freigabe-ACLs](https://www.samba.org/samba/docs/current/man-html/sharesec.1.html). Ungültige Zeichen in Namen werden ersetzt. Bei Namenskollisionen kann ein Name wie `Volume-24482` erscheinen. Beim Hinzufügen lädt Samba die erweiterten Freigaben im laufenden Prozess. Bereits geöffnete Dateien bleiben dabei nutzbar. Wird eine Sitzung widerrufen oder ersetzt, baut ScopeFS den gemeinsamen Server neu auf. Dabei werden bestehende Verbindungen getrennt.
+Automatic discovery uses mDNS. If a firewall is active, check TCP 445 from the local network and UDP 5353 for mDNS on the selected interface. Guest Wi-Fi with client isolation can block connections. Never set up router port forwarding for ScopeFS.
 
-### Verbindung prüfen
+The server uses [Samba share ACLs](https://www.samba.org/samba/docs/current/man-html/sharesec.1.html) to restrict which shares each account can list. Invalid characters in share names are replaced. Name collisions can produce a name such as `Volume-24482`.
 
-Für den direkten Zugriff über die IP-Adresse ist keine Namensauflösung nötig. Die automatische Erkennung über `scopefs.local` bleibt verfügbar, wenn mDNS im Netzwerk funktioniert.
+When you add a share, Samba reloads its configuration in the running process. Open files remain usable. Revoking or replacing a session rebuilds the shared server and disconnects existing clients.
 
-Wenn ein anderer Dienst TCP 445 belegt, zeigt ScopeFS das an und versucht es automatisch erneut. Ist nur die LAN-Adresse betroffen, bleibt der lokale Zugriff erhalten. Bei Startproblemen `ss -ltn 'sport = :445'` und `getcap /usr/lib/scopefs/bind445` prüfen. Nur die kleine Linux-Binärdatei zum Öffnen von TCP 445 benötigt die vom Paket gesetzte Fähigkeit `cap_net_bind_service=ep`. Der gemeinsame Container verwendet intern weiter Port 1445 auf Loopback. Der Kernel muss Mounts aus dem privaten Laufzeitverzeichnis an den Container weitergeben können (`findmnt -T "$XDG_RUNTIME_DIR" -o TARGET,PROPAGATION`, typischerweise `shared`).
+### Check the connection
 
-Die lokale Adresse der Übersicht lautet `smb://127.0.0.1/Volumes`. Das Kennwort lässt sich am eigenen Terminal mit `scopefs-platform --owner-password` abrufen. Für die GUI den mitgelieferten Benutzerdienst `scopefs-platform.service` ohne manuelles `--bind` verwenden. Eine früher eingerichtete abweichende Startzeile in einem systemd-Drop-in vor der Umstellung prüfen. Manuell gebundene Server sind unabhängig von der automatischen Veröffentlichung.
+Access by IP address requires no name resolution. Automatic discovery via `scopefs.local` works when the network supports mDNS.
+
+If another service occupies TCP 445, ScopeFS reports the problem and retries automatically. If only the LAN address is affected, local access stays available. For startup problems, check the following commands.
+
+```bash
+ss -ltn 'sport = :445'
+getcap /usr/lib/scopefs/bind445
+findmnt -T "$XDG_RUNTIME_DIR" -o TARGET,PROPAGATION
+```
+
+Only the small Linux helper that binds TCP 445 needs the package-provided capability `cap_net_bind_service=ep`. The shared container uses loopback port 1445 internally. The kernel must propagate mounts from the private runtime directory into the container. The usual propagation mode is `shared`.
+
+The overview's local address is `smb://127.0.0.1/Volumes`. To retrieve its password in your own terminal, run `scopefs-platform --owner-password`. Keep this password private.
+
+For the desktop app, use the bundled `scopefs-platform.service` user service without a manual `--bind`. Check any custom startup command in a systemd drop-in before switching. Servers started with a manual bind address operate independently of automatic sharing.

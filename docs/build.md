@@ -1,34 +1,10 @@
-# ScopeFS entwickeln
+# Building and testing ScopeFS
 
-Alle Befehle im Wurzelverzeichnis eines Quell-Checkouts ausführen. Die folgenden Beispiele sind für Wegwerfdaten bestimmt. Die [Pakete](../README.md) richten keine Beispielprojekte ein.
+Run commands from the root of a source checkout. Use disposable data for all examples. For a regular installation, follow the [README](../README.md). Installed packages start with an empty project list.
 
-## CLI und isolierte Demo
+## Build the Ubuntu package
 
-Vorausgesetzt sind der laufende Benutzerdienst und ein mit `scripts/test-image` gebautes lokales Image. Die Bauanleitung folgt unten.
-
-```bash
-umask 077
-demo=$(mktemp -d)
-scripts/fixture "$demo/project"
-jq --arg root "$demo/project" '.source=$root' tests/demo-profile.json > "$demo/profile.json"
-scopefsctl profile import "$demo/profile.json"
-scopefsctl profile list --json
-scopefsctl profile export "PHP Coding" > "$demo/export.json"
-scopefsctl explain "PHP Coding" /src/Protected.php --operation write # Exitcode 3
-m=$(scopefsctl mount "PHP Coding" --confirm-direct --print-path)
-scopefsctl status --json
-export SCOPEFS_TEST_IMAGE=localhost/scopefs-test:1
-scripts/agent "$m" sh -ec 'ls -A; cat composer.json; echo probe >src/probe; test ! -e .env'
-scopefsctl revoke "PHP Coding"
-scopefsctl cleanup "PHP Coding"
-scopefsctl audit "PHP Coding" --limit 20
-```
-
-Der Containerstarter benötigt jq und Podman sowie einen aktiven Mount der installierten Dienstversion. Ein Import mit bestehendem Namen scheitert. Exportdateien enthalten den privaten Quellpfad. `profile delete NAME` löscht Konfiguration und zugehörige Ereignisse. `audit NAME --clear` löscht nur das Protokoll. Erfolgreiche Befehle liefern 0, ungültige Eingaben 2, verweigerte Erklärungen 3, ein nicht erreichbarer Dienst 4 und Konflikte 5. Sonstige Fehler liefern 1. `--json` schreibt kompakte Ergebnisse auf stdout. [IPC und Datenmodell](ipc.md) beschreiben weitere Verwaltungsfunktionen.
-
-## Build und Tests
-
-Auf Ubuntu 24.04 amd64 mit aktivierten Updates und Universe installieren.
+Use Ubuntu 24.04 LTS amd64 with updates and the Universe repository enabled. Leave `SCOPEFS_TEST_VM` unset on the build machine so package verification stops before the installation tests.
 
 ```sh
 sudo apt install build-essential debhelper dpkg-dev cmake ninja-build pkg-config qt6-base-dev qt6-l10n-tools libxcb1-dev libsqlite3-dev rustc-1.91 cargo-1.91 lintian desktop-file-utils systemd jq fuse3 fonts-dejavu-core
@@ -40,13 +16,34 @@ make verify-package
 QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.5 build/desktop-test
 ```
 
-Rust 1.91.1, Cargo.lock und die native Linux-Anbindung von fuser 0.16 werden verwendet. Das Makefile bevorzugt /usr/lib/rust-1.91/bin. Nur bootstrap benötigt das Netz für Cargo. Der Paketbau erfolgt mit --frozen. Ein separater Builder benötigt den vorbereiteten Cache. Die Qt-Tests laufen offscreen. `make run` trennt Entwicklungsdaten per XDG. `make clean` entfernt generierte Builddateien. Fremdlizenzen stehen im Paket unter /usr/share/doc/scopefs/THIRD-PARTY.txt.gz.
+The build uses Rust 1.91.1, the versions pinned in `Cargo.lock` and the native Linux backend of `fuser` 0.16. The Makefile prefers `/usr/lib/rust-1.91/bin`. Only `make bootstrap` needs network access for Cargo. Package builds use `--frozen`, so a separate builder needs a populated Cargo cache.
 
-`scopefs-qa` führt die Integrationstests aus. `scopefs-tools` erzeugt das Manjaro-Quellarchiv und die Lizenzübersicht und prüft Datenbankmigrationen. Beide Programme bleiben auf dem Build- oder Testsystem. Für die Standardeinrichtung und die Freigaben nutzt ScopeFS Rust. Die Qt-Oberfläche und der kleine Porthelfer verwenden C++.
+`make package` writes the DEB and its SHA-256 checksum to `dist/`. The package includes third-party notices in `/usr/share/doc/scopefs/THIRD-PARTY.txt.gz`. Qt tests run offscreen. Use `make run` to try the development build with separate XDG directories and `make clean` to remove generated files.
 
-Für eine paketfreie Prüfung auf einem frischen Linux-System mit FUSE 3 und vorbereitetem Cargo-Cache `SCOPEFS_TEST_VM=1 scripts/test-source` aufrufen. Der Test verwendet private XDG-Verzeichnisse, echte FUSE-Ansichten und beim Qt-Gruppentest simulierte Servermeldungen. Die [CI](../.github/workflows/linux.yml) führt diese Prüfung in einem Wegwerfsystem aus. Der vollständige SMB-Lauf prüft zusätzlich echte verschlüsselte Verbindungen und die Trennung der Konten. Die Standardlast beträgt zweimal 3.000 Dateien. Mit `SCOPEFS_STRESS_FILES=10000` oder `50000` lässt sie sich erhöhen.
+ScopeFS uses Rust for setup and sharing, and C++ for the Qt desktop app and the port helper. Two developer tools stay on the build or test machine.
 
-Die vollständige Abnahme läuft als gewöhnlicher Benutzer in einer leeren Wegwerf-VM. Dort Podman, uidmap, slirp4netns, fuse-overlayfs, busybox-static, jq, smbclient, libqt6test6 und eine laufende grafische Sitzung bereitstellen. Auf dem Builder `c++ -O2 -static tests/hold.cpp -o build/hold` ausführen und `build/hold`, `build/desktop-test`, `build/scopefs-qa`, `build/scopefs-tools`, `scripts/`, `tests/`, `samba/` und das geprüfte DEB in die VM übertragen. Das kleine Image entsteht lokal aus BusyBox und dem Testprogramm, ohne Registry.
+- `scopefs-qa` runs integration tests.
+- `scopefs-tools` creates the Manjaro source archive, generates third-party notices and checks database migrations.
+
+## Test from source
+
+On a fresh, disposable Linux system with FUSE 3 and a populated Cargo cache, run the following command as a regular user with read and write access to `/dev/fuse`.
+
+```sh
+SCOPEFS_TEST_VM=1 scripts/test-source
+```
+
+The [CI workflow](../.github/workflows/linux.yml) runs these checks without installing the package. They use private XDG directories and real FUSE mounts. The Qt test for multiple projects uses simulated server responses. The package tests below also exercise encrypted SMB connections and verify that project accounts stay separate.
+
+## Test the installed package
+
+**Use a fresh account in a disposable desktop VM.** Start with no ScopeFS data and no prebuilt Samba image. The test installs the package with sudo, stops the service, simulates a crash and temporarily mounts a tmpfs inside the test project. The first launch needs internet access to build the local Samba image. For QEMU on a Mac, follow the [VM guide](vm.md).
+
+1. On the Ubuntu builder, run `c++ -O2 -static tests/hold.cpp -o build/hold` after packaging.
+2. Copy `build/hold`, `build/desktop-test`, `build/scopefs-qa`, `build/scopefs-tools`, `scripts/`, `tests/`, `samba/` and the verified DEB to the VM. Keep their relative paths.
+3. In the VM, install Podman, `uidmap`, `slirp4netns`, `fuse-overlayfs`, `busybox-static`, `jq`, `smbclient` and `libqt6test6`. Sign in to a graphical session as a regular user with sudo access.
+
+Run these commands in the VM. The first command builds a small local test image from BusyBox and the test program without contacting a registry.
 
 ```sh
 scripts/test-image build/hold
@@ -54,14 +51,66 @@ export SCOPEFS_TEST_IMAGE=localhost/scopefs-test:1
 SCOPEFS_TEST_VM=1 scripts/vm-test ./dist/scopefs_0.1.0-34_amd64.deb
 ```
 
-Für den ergänzenden LAN-Test in einer leeren Wegwerf-VM mit dem installierten Paket, laufendem Server, `iproute2` und freiem Testnetz `SCOPEFS_TEST_VM=1 scripts/test-lan` ausführen. Er verwendet ein temporäres veth-Paar und einen eigenen Netzwerk-Namensraum. Der Test prüft Auswahl, Konflikte auf Port 445, mDNS, Kontentrennung und das Schließen bestehender Verbindungen.
+The suite runs `scripts/test-first-launch` to check automatic setup from the installed desktop app and verify that the next launch reuses the Samba image. The SMB stress test uses two concurrent readers with 3,000 files each. To increase the load, export `SCOPEFS_STRESS_FILES=10000` or `SCOPEFS_STRESS_FILES=50000` before running the suite.
 
-Das Skript `scripts/vm-test` prüft den Paketstand, stoppt absichtlich den Dienst, testet einen Absturz und verwendet temporär ein tmpfs für F04. Es benötigt ein frisches Benutzerkonto ohne ScopeFS-Daten oder vorgebautes Samba-Image. `scripts/test-first-launch` prüft die automatische Einrichtung durch die installierte Oberfläche sowie die Wiederverwendung des Images. Für die isolierte Demo mit bestehendem Dienst `make test-integration` oder `scripts/demo` ausführen. Ohne SCOPEFS_VM_FIXTURE=1 wird der privilegierte Teil der Unter-Mount-Fixture ausgelassen. Die Demo verwendet eindeutige Profilnamen. Das Image muss die in scripts/test-image definierten Programme enthalten. Für die lokale QEMU-VM siehe [VM-Anleitung](vm.md).
+### Additional VM tests
 
-## Übersetzungen pflegen
+For the LAN test, use a disposable Linux VM without the `/etc/scopefs/mac-demo` marker. It needs the installed package, the running platform service, the local Samba image, `iproute2` and empty profile and session lists. The interface names `testlan` and `peer` and the test addresses in `192.168.77.0/24` and `192.168.78.2/32` must be available.
 
-Die Oberfläche verwendet Qt Linguist. Neue Texte im C++-Code mit `tr()` markieren und `scripts/update-translations` ausführen. Qt 6 stellt das Werkzeug auf Ubuntu über `qt6-l10n-tools` und auf Manjaro über `qt6-tools` bereit. Über `LUPDATE` lässt sich ein anderer Pfad zu `lupdate` angeben.
+```sh
+SCOPEFS_TEST_VM=1 scripts/test-lan
+```
 
-- [scopefs_en.ts](../i18n/scopefs_en.ts) enthält die englischen Übersetzungen. Deutsch ist die Quellsprache. [scopefs_de.ts](../i18n/scopefs_de.ts) enthält dafür die deutschen Einzahl- und Mehrzahlformen. CMake kompiliert beide Kataloge und bettet sie in die Oberfläche ein.
-- [messages.en.json](../i18n/messages.en.json) enthält die englischen Entsprechungen der deutschen Dienstmeldungen für die Oberfläche und `scopefsctl`. Platzhalter `{}` markieren variable Angaben wie Pfade. Ihre Reihenfolge muss erhalten bleiben.
-- Die CLI folgt `LC_ALL`, `LC_MESSAGES` und `LANG` in dieser Reihenfolge. Zum Beispiel schaltet `LC_ALL=en_US.UTF-8 scopefsctl status` die CLI-Diagnosen auf Englisch. Befehle, Fehlercodes und die JSON-Daten bleiben unverändert.
+The test uses sudo to create a temporary virtual Ethernet pair and network namespace. It checks network selection, port 445 conflicts, mDNS, account isolation and termination of existing connections.
+
+Run `SCOPEFS_TEST_VM=1 scripts/upgrade-test OLD.deb NEW.deb` in a separate disposable Ubuntu VM. The script installs an older package, verifies migration and the backup, then removes and purges ScopeFS. The default expects schema 1. For the historical package `0.1.0-1`, pass `--schema-2`. To test the original schema from SQL in a fresh data directory, pass `--fixture-v1` instead.
+
+## Try the CLI with an isolated agent
+
+Use a running installed user service, `jq`, rootless Podman and the local test image created with `scripts/test-image build/hold`. Use a test account without a profile named `PHP Coding`. Importing a duplicate name fails. Keep exported profiles private because they contain absolute source paths.
+
+The example creates a temporary project and mounts it in direct mode. Writes change the files in that project immediately. The container launcher requires an active ScopeFS mount belonging to the current user. Never substitute the original source directory if mounting fails.
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  demo=$(mktemp -d)
+  scripts/fixture "$demo/project"
+  jq --arg root "$demo/project" '.source=$root' tests/demo-profile.json > "$demo/profile.json"
+  scopefsctl profile import "$demo/profile.json"
+  scopefsctl profile list --json
+  scopefsctl profile export "PHP Coding" > "$demo/export.json"
+  scopefsctl explain "PHP Coding" /src/Protected.php --operation write || test "$?" -eq 3
+  m=$(scopefsctl mount "PHP Coding" --confirm-direct --print-path)
+  scopefsctl status --json
+  export SCOPEFS_TEST_IMAGE=localhost/scopefs-test:1
+  scripts/agent "$m" sh -ec 'ls -A; cat composer.json; echo probe >src/probe; test ! -e .env'
+  scopefsctl revoke "PHP Coding"
+  scopefsctl cleanup "PHP Coding"
+  scopefsctl audit "PHP Coding" --limit 20
+)
+```
+
+The write check for `/src/Protected.php` should return 3. The example leaves the profile and audit events available for inspection. `scopefsctl profile delete NAME` deletes the configuration and its events. `scopefsctl audit NAME --clear` clears only the log.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | Other error |
+| 2 | Invalid input |
+| 3 | The operation checked by `explain` is denied |
+| 4 | Service unavailable |
+| 5 | Conflict |
+
+`--json` writes compact JSON to standard output. See [IPC and the data model](ipc.md) for additional management operations.
+
+For the automated demo against an existing service, set `SCOPEFS_TEST_IMAGE=localhost/scopefs-test:1` in the environment and run `make test-integration` or `scripts/demo`. The demo uses unique profile names and expects the programs supplied by `scripts/test-image`. It skips the privileged nested mount test unless `SCOPEFS_VM_FIXTURE=1` is set in a disposable VM.
+
+## Maintain translations
+
+Mark new C++ interface strings with `tr()` and run `scripts/update-translations`. Qt provides `lupdate` in `qt6-l10n-tools` on Ubuntu and `qt6-tools` on Manjaro. Set `LUPDATE` to use another path.
+
+- German is the source language. [scopefs_en.ts](../i18n/scopefs_en.ts) contains English translations and [scopefs_de.ts](../i18n/scopefs_de.ts) supplies German singular and plural forms. CMake compiles both Qt Linguist catalogs and embeds them in the desktop app.
+- [messages.en.json](../i18n/messages.en.json) maps German service messages to English for the app and `scopefsctl`. Keep `{}` placeholders in their original order so paths and other values appear in the right places.
+- The CLI checks `LC_ALL`, `LC_MESSAGES` and `LANG` in that order. Run `LC_ALL=en_US.UTF-8 scopefsctl status` for English diagnostics. Commands, error codes and JSON output stay the same.

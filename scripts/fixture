@@ -7,6 +7,6 @@ printf 'SYNTHETIC=demo\n' | tee "$base/.env" "$base/config/.env.local" "$base/sr
 printf '{}\n' >"$base/composer.json"
 printf '# Demo\n' >"$base/README.md"
 printf '<?php echo "Hallo";\n' >"$base/src/Allowed.php"
-printf '<?php // geschützt\n' >"$base/src/Protected.php"
+printf '<?php // protected\n' >"$base/src/Protected.php"
 printf '<?php // Test\n' >"$base/tests/Test.php"
-printf '<?php // Konfiguration\n' >"$base/config/settings.php"
+printf '<?php // configuration\n' >"$base/config/settings.php"

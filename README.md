@@ -1,35 +1,35 @@
 # ScopeFS
 
-ScopeFS gibt einem **separat isolierten Coding-Agenten** eine gefilterte Ansicht eines lokalen Linux-Projekts. Du kannst zum Beispiel `src/` zur Bearbeitung freigeben, `docs/` nur lesbar machen und Zugangsdaten ausblenden. Die Agentenansicht zeigt vor dem Einschalten, welche Dateien sichtbar sind.
+Give a coding agent access to the files it needs in a Linux project. For example, let it edit `src/`, read `docs/` and leave credentials out of view. **Agent view** shows which files the agent will see before you share anything.
 
-**v0.1.0 · Vorabversion · Paketstand 0.1.0-34** für Manjaro x86_64 und Ubuntu 24.04 LTS amd64. [Download](https://github.com/fkde/scopefs/releases/tag/v0.1.0) · [Schutzgrenzen](docs/security.md) · [Sicherheitsmeldungen](SECURITY.md) · [MIT-Lizenz](LICENSE)
+ScopeFS creates a filtered filesystem with FUSE. Use it locally or share it over encrypted SMB 3. The desktop supports English and German. The optional CLI uses the same per-user service.
 
-![Dateibaum mit Rechten und ausgeschlossenen Dateien](docs/screenshots/files.png)
+**v0.1.0 pre-release** · Package revision **0.1.0-34** · [Releases](https://github.com/fkde/scopefs/releases) · [Security model](docs/security.md) · [Report a vulnerability](SECURITY.md) · [MIT license](LICENSE)
 
-> **English** — ScopeFS exposes a filtered FUSE view of a Linux project to an independently isolated agent. Set permissions per path, preview what the agent can see and optionally share the view over encrypted SMB 3. Shares start locally. LAN access requires explicit confirmation. The UI supports English and German. Direct writes change original files. This pre-release has not had an independent security audit. [English installation and limitations](docs/release-v0.1.0.md#english).
+![ScopeFS file tree showing permissions and excluded files](docs/screenshots/files.png)
 
-## Vor dem ersten Start
+## Before you start
 
-- **Isolation separat einrichten.** Ein Agent mit Zugriff auf das ursprüngliche Projekt, dein Benutzerkonto oder den Steuer-Socket kann den Filter umgehen. Gib ihm nur die gefilterte Ansicht oder sein eigenes Projektkonto.
-- **Mit einer Kopie beginnen.** Schreibzugriffe ändern die Originaldateien sofort. Ein Widerruf entzieht bereits gelesene Daten nicht. Es gab kein unabhängiges Sicherheitsaudit.
-- **Erster Start.** Installiere das Paket und öffne ScopeFS im Anwendungsmenü. Die Einrichtung läuft automatisch und braucht einmalig Internet. Der erste Start kann einige Minuten dauern. Dein Projekt bleibt dabei lokal.
+- **Isolate the agent separately.** An agent that can reach the original directory, your user account or the control socket can bypass the filter. Give it only the filtered mount or its own project account.
+- **Start with a disposable copy.** Direct writes change the original files immediately. Revoking access cannot take back data already read. This pre-release has had no independent security audit.
+- Use a Linux desktop with a systemd user session, FUSE 3 and `openat2`. Local sharing needs rootless Podman with subordinate user and group IDs, internet access for the first setup and a free TCP port 445. [Setup and updates](docs/volumes.md#setup-and-updates)
 
-## Download und Prüfung
+## Download and verify
 
-Lade unter [GitHub Releases](https://github.com/fkde/scopefs/releases/tag/v0.1.0) das Paket für dein System, die gleichnamigen Dateien mit den Endungen `.sig` und `.sha256` sowie `scopefs-signing-key.asc` in einen eigenen Ordner. Öffne dort ein Terminal. Du benötigst GnuPG und die GNU-Prüfsummenwerkzeuge.
+Use the files in your field test bundle or get them from [GitHub Releases](https://github.com/fkde/scopefs/releases). Keep the package, its `.sig` and `.sha256` files and `scopefs-signing-key.asc` together.
 
-| System | Paket |
+| Linux distribution | Package |
 | --- | --- |
 | Ubuntu 24.04 LTS amd64 | `scopefs_0.1.0-34_amd64.deb` |
 | Manjaro x86_64 | `scopefs-0.1.0-34-x86_64.pkg.tar.zst` |
 
-Vergleiche den Fingerabdruck des Projektschlüssels mit einem unabhängig bestätigten Wert. Ein Schlüssel aus demselben Download allein belegt die Identität des Herausgebers nicht.
+Confirm the signing key fingerprint through an independent channel. The key in the download alone cannot establish the publisher's identity.
 
 ```text
 88D8 411A 2C91 0E50 4DEB  59C7 B747 5A3E A7CB 8913
 ```
 
-Wähle die passende Zeile für `pkg`. Die Prüfung verwendet einen leeren, temporären Schlüsselbund und akzeptiert genau einen Primärschlüssel. Nur bei **Prüfung erfolgreich** fortfahren.
+Open a terminal in the download folder. Choose the `pkg` line for your system. The check uses a temporary GnuPG keyring and the GNU checksum tools. Stop if it does not print **Verification passed**.
 
 ```bash
 pkg=scopefs_0.1.0-34_amd64.deb
@@ -45,11 +45,13 @@ pkg=scopefs_0.1.0-34_amd64.deb
   test "$key" = 88D8411A2C910E504DEB59C7B7475A3EA7CB8913
   gpg --batch --verify "$pkg.sig" "$pkg"
   sha256sum "$pkg" | cmp - "$pkg.sha256"
-  echo "Prüfung erfolgreich"
+  echo "Verification passed"
 )
 ```
 
-Bei einer Abweichung die Installation abbrechen. Vor einem Update laufende Arbeiten beenden, alle Freigaben deaktivieren, lokale Mounts widerrufen und ScopeFS über das Statusmenü beenden. Beide Benutzerdienste stoppen.
+## Install and open ScopeFS
+
+If you are upgrading, finish any work in progress, revoke shares and local mounts, quit ScopeFS from the tray and stop both services with `systemctl --user stop scopefs-platform scopefsd`.
 
 ### Ubuntu 24.04 LTS
 
@@ -63,41 +65,43 @@ sudo apt install ./scopefs_0.1.0-34_amd64.deb
 sudo pacman -U ./scopefs-0.1.0-34-x86_64.pkg.tar.zst
 ```
 
-Öffne anschließend **ScopeFS** im Anwendungsmenü. Der Paketmanager installiert die Abhängigkeiten. ScopeFS richtet die lokalen Freigaben automatisch unter deinem Benutzerkonto ein und verwendet die Einrichtung beim nächsten Start wieder. Warte beim ersten Start, bis die leere Projektliste erscheint.
+If Pacman asks for a trusted key, follow the [Manjaro instructions](docs/manjaro.md).
 
-[Systemvoraussetzungen und Betrieb](docs/volumes.md#betrieb) · [Manjaro und Pacman-Schlüsselbund](docs/manjaro.md)
+### First launch
 
-## Erstes Projekt
+Open **ScopeFS** from your application menu. The package manager installs the dependencies. ScopeFS builds its local Samba image and enables both user services automatically. The first launch can take several minutes. Subsequent launches reuse the image. A fresh account starts with an empty project list. You can close the terminal after installation.
 
-1. Klicke neben **Ordner** auf **Plus**, wähle einen Projektordner und prüfe das [Ignorefile](docs/volumes.md#ignorefile). Bei einem neuen Konto ist die Projektliste leer.
-2. Vergib unter **Dateien** die Rechte pro Zeile. **Löschen und Verschieben** wird separat vergeben. Für mehrere Einträge nutze die Kästchen und **Rechte ändern**.
-3. Kontrolliere die **Agentenansicht** und schalte das Projekt links ein. Kopiere die SMB-Adresse oben rechts. Das zugehörige Konto findest du unter **Einstellungen → Zugangsdaten**. Das Konto **Alle Projekte** ist ausschließlich für den Eigentümer bestimmt.
-4. Wähle nur bei Bedarf unter **Netzwerk …** ein vertrauenswürdiges [privates IPv4-Netz](docs/volumes.md#lan). Die Auswahl gilt für alle aktiven Projekte.
-5. Schalte einzelne Projekte wieder aus oder beende mit **Strg+Umschalt+D** alle SMB-Freigaben. Lokale CLI-Ansichten bleiben erhalten.
+## Share your first project
 
-Ausschlüsse ignorieren Groß- und Kleinschreibung. `.env*` sperrt auch `.ENV.local`. Explizite Pfadrechte bleiben exakt. Neue Projekte und Importe erhalten zusätzlich `id_rsa`, `*.p12` und `.npmrc`. Ergänze diese drei Muster bei bestehenden Projekten bei Bedarf manuell.
+1. Click **+** beside **Folders** and select a copy of a project. Review the [Ignore file](docs/volumes.md#ignore-file).
+2. In **Files**, set permissions for each path. **Delete and move** is a separate permission. To edit several entries, select their checkboxes and choose **Change permissions**.
+3. Check **Agent view**, then turn on the project in the sidebar. Copy its SMB address from the top right. Under **Settings → Credentials**, choose the matching project account. Keep **All projects** for yourself.
+4. Sharing starts locally. To allow other devices, select a trusted [private IPv4 network](docs/volumes.md#lan) under **Network …**. This applies to all active shares.
+5. Turn off individual projects or press **Ctrl+Shift+D** to stop all SMB shares. Local CLI mounts stay active.
 
-Unter **Einstellungen → Darstellung** wählst du die Sprache, das Farbschema und die Ansicht. Die Minimalansicht schaltet Freigaben ohne Dateibaum.
+Exclusions ignore case, so `.env*` also blocks `.ENV.local`. Explicit path permissions remain case-sensitive. New projects and imports include `**/id_rsa`, `**/*.p12` and `**/.npmrc`. Add these patterns manually to existing profiles if needed.
 
-![Minimalansicht mit einer lokalen Freigabe](docs/screenshots/minimal.png)
+Choose your language, theme and view under **Settings → Appearance**. Minimal view lets you switch shares on and off without the file tree.
 
-[Bedienung](docs/volumes.md) · [CLI und IPC](docs/ipc.md) · [Build und Tests](docs/build.md) · [Release Notes](docs/release-v0.1.0.md)
+![Minimal view with one active local share](docs/screenshots/minimal.png)
 
-## Diagnose und Entfernung
+## Troubleshooting and removal
 
-`scopefsctl doctor` und `journalctl --user -u scopefsd -u scopefs-platform` zeigen Startprobleme. Bei Mountfehlern niemals ersatzweise den Quellordner einbinden. Für Sicherheitsupdates des lokalen Samba-Images siehe [Betrieb](docs/volumes.md#betrieb).
+Run `scopefsctl doctor` and check `journalctl --user -u scopefsd -u scopefs-platform` for startup errors. If a mount fails, never substitute the original project directory. See [Setup and updates](docs/volumes.md#setup-and-updates) for Samba security updates.
 
-Schließe Clients und ScopeFS, widerrufe Freigaben und beende Container, die eine Ansicht nutzen. Prüfe mit `scopefsctl status --json` und `findmnt -t fuse.scopefs`, dass keine Mounts mehr aktiv sind.
+Before removal, close clients, stop containers using the views, revoke shares and mounts, then quit ScopeFS. Confirm that `scopefsctl status --json` returns `[]` and `findmnt -rn -t fuse.scopefs` lists no mounts. Uncomment the removal command for your distribution.
 
 ```bash
 systemctl --user disable --now scopefs-platform.service scopefsd.service
-sudo apt purge scopefs  # Ubuntu
+# sudo apt purge scopefs  # Ubuntu
 # sudo pacman -R scopefs  # Manjaro
 systemctl --user daemon-reload
 ```
 
-Projekte, Profile, persönliche Einstellungen und lokale Containerimages bleiben erhalten.
+Projects, profiles, preferences and local container images remain on your system.
 
-## Lizenzen
+## Documentation and licenses
 
-ScopeFS steht unter der [MIT-Lizenz](LICENSE). Die Oberfläche bindet die Qt-6-Systembibliotheken dynamisch unter LGPLv3 ein. Die [Schriften](desktop/fonts/README.md) stehen unter SIL OFL 1.1. Das Paket enthält die Hinweise und Lizenztexte für Qt, Rust-Abhängigkeiten und Schriften in `/usr/share/doc/scopefs/THIRD-PARTY.txt` oder der komprimierten Datei `THIRD-PARTY.txt.gz`. Das Ubuntu-Image mit Samba wird lokal gebaut und separat gepflegt.
+[Desktop guide](docs/volumes.md) · [CLI and IPC](docs/ipc.md) · [Build and test](docs/build.md) · [Manjaro](docs/manjaro.md)
+
+ScopeFS uses the [MIT license](LICENSE). The desktop dynamically links to the system Qt 6 libraries under LGPLv3. The bundled [fonts](desktop/fonts/README.md) use the SIL Open Font License 1.1. See `/usr/share/doc/scopefs/THIRD-PARTY.txt` or its compressed `.gz` version for notices covering Qt, Rust dependencies and fonts. The Ubuntu-based Samba image is built and maintained locally.
