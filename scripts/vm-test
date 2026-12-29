@@ -7,6 +7,7 @@ test "$(systemd-detect-virt --vm)" != none
 : "${SCOPEFS_TEST_IMAGE:?Lokales Image fehlt}"
 deb=$(realpath "$1")
 cd "$(dirname "$0")/.."
+test -x build/scopefs-qa
 systemctl --user stop scopefsd.service 2>/dev/null || true
 sudo apt-get -y install "$deb"
 systemctl --user daemon-reload
@@ -14,16 +15,16 @@ systemd-analyze --user verify scopefsd.service scopefs-platform.service
 scripts/test-first-launch
 SCOPEFS_VM_FIXTURE=1 scripts/demo
 scripts/crash-test
-python3 -u tests/descriptors.py /usr/bin/scopefsd
-python3 -u tests/file_operations.py /usr/bin/scopefsd
-python3 -u tests/shares.py /usr/bin/scopefsd
+build/scopefs-qa descriptors /usr/bin/scopefsd
+build/scopefs-qa file_operations /usr/bin/scopefsd
+build/scopefs-qa shares /usr/bin/scopefsd
 podman image exists localhost/scopefs-samba:1
 systemctl --user start scopefs-platform.service
 build/desktop-test -v1
 systemctl --user start scopefs-platform.service
-python3 -u tests/credentials.py /usr/bin/scopefsd build/desktop-test /usr/share/scopefs/samba/platform.py
-python3 -u tests/smb_startup.py
-SCOPEFS_TEST_PLATFORM=1 python3 -u tests/volumes.py
-python3 -u tests/smb_stress.py
+build/scopefs-qa credentials /usr/bin/scopefsd build/desktop-test /usr/lib/scopefs/platform-init
+build/scopefs-qa smb_startup
+SCOPEFS_TEST_PLATFORM=1 build/scopefs-qa volumes
+build/scopefs-qa smb_stress
 test "$(scopefsctl profile list --json)" = '[]'
 test "$(scopefsctl status --json)" = '[]'

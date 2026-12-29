@@ -34,19 +34,7 @@ for project in Example PHP%20Coding; do
   /usr/bin/expect <<'ENDPROJECT'
 set timeout 30
 log_user 0
-spawn -noecho scripts/vm-ssh [format {cd ~/scopefs/tests && SCOPEFS_TEST_VM=1 python3 -c '
-from volumes import call
-from pathlib import Path
-import socket, json, os
-from urllib.parse import unquote
-assert socket.gethostname() == "scopefs-demo"
-name="%s"
-key=call("profile.get", name=unquote(name))["id"]
-info=json.loads((Path(os.environ["XDG_RUNTIME_DIR"])/"scopefs/platform.json").read_text())
-assert info["links"][key]=="smb://127.0.0.1/"+name
-access=call("share.credentials", profile_id=key)
-assert info["projects"][key]==access["user"] and access["locked"]
-print(info["projects"][key],access["password"])'} $env(project)]
+spawn -noecho scripts/vm-ssh [format {exec "$HOME/scopefs/build/vm-guest" check %s} $env(project)]
 # Preserve UTF-8 bytes when forwarding the password to mount_smbfs.
 fconfigure $spawn_id -encoding binary -translation binary
 expect {

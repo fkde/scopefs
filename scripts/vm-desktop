@@ -5,7 +5,7 @@ install -d /etc/scopefs
 touch /etc/scopefs/mac-demo
 grep -qw scopefs-demo /etc/hosts || echo "127.0.1.1 scopefs-demo" >>/etc/hosts
 apt-get update
-apt-get install -y --no-install-recommends podman uidmap slirp4netns fuse-overlayfs dbus-x11 openbox lxpanel pcmanfm xterm fonts-dejavu-core xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xinit xauth xserver-xorg-video-fbdev xfonts-base busybox-static libqt6test6 jq fuse3 xdg-utils
+apt-get install -y --no-install-recommends podman uidmap slirp4netns fuse-overlayfs dbus-x11 openbox lxpanel pcmanfm xterm fonts-dejavu-core xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xinit xauth xserver-xorg-video-fbdev xfonts-base busybox-static libqt6test6 libgtk-3-0t64 jq fuse3 xdg-utils
 install -d -o demo -g demo /home/demo/.config/openbox
 # LXPanel on Noble can reserve the full width but crop the tray to the
 # minimum width of the taskbar. Let this demo's panel fit its contents.

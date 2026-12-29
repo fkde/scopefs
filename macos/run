@@ -1,0 +1,22 @@
+#!/bin/bash
+# Keep the Finder launchers small. Compile once per source change on the Mac.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $(uname -s) = Darwin && ! -L build ]]
+umask 077
+mkdir -p build
+binary="$PWD/build/macos-tools"
+sources=(macos/Host.mm macos/Projects.mm macos/ProjectTests.mm macos/Clipboard.mm)
+for source in macos/run macos/Host.h "${sources[@]}"; do
+  if [[ ! -x "$binary" || "$source" -nt "$binary" ]]; then
+    temp=$(mktemp "$binary.XXXXXXXX")
+    trap 'unlink "$temp"' EXIT
+    /usr/bin/clang++ -fobjc-arc -std=c++20 -Wall -Wextra -Wpedantic \
+      -framework AppKit "${sources[@]}" -o "$temp"
+    chmod 700 "$temp"
+    mv -f "$temp" "$binary"
+    trap - EXIT
+    break
+  fi
+done
+exec "$binary" "$@"

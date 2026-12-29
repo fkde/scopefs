@@ -7,15 +7,13 @@ bootstrap:
 	@dpkg-checkbuilddeps
 	cargo fetch --locked
 build:
-	cargo build --release --frozen
+	cargo build --workspace --release --frozen
 	cmake -S desktop -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DSCOPEFS_SETUP_SAMBA=$(SCOPEFS_SETUP_SAMBA)
 	cmake --build build --parallel 3
+	cp target/release/scopefs-qa target/release/scopefs-tools build/
 run: build
 	scripts/run-dev
 test:
-	python3 -B samba/test_network.py
-	python3 -B samba/test_containers.py
-	python3 -B packaging/test_setup.py
 	cargo test --frozen --workspace
 	cmake -S desktop -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DSCOPEFS_SETUP_SAMBA=$(SCOPEFS_SETUP_SAMBA)
 	cmake --build build --parallel 3
@@ -23,16 +21,15 @@ test:
 test-integration:
 	scripts/demo
 install:
-	$(CC) $(CPPFLAGS) $(CFLAGS) -O2 -Wall -Wextra -fPIE -pie -Wl,-z,relro,-z,now $(LDFLAGS) -o build/bind445 samba/bind445.c
-	install -Dm755 packaging/setup $(DESTDIR)/usr/lib/scopefs/setup
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 -O2 -Wall -Wextra -fPIE -pie -Wl,-z,relro,-z,now $(LDFLAGS) -o build/bind445 samba/bind445.cpp
+	install -Dm755 target/release/scopefs-setup $(DESTDIR)/usr/lib/scopefs/setup
+	install -Dm755 target/release/platform-init $(DESTDIR)/usr/lib/scopefs/platform-init
 	install -Dm755 build/bind445 $(DESTDIR)/usr/lib/scopefs/bind445
-	python3 scripts/licenses.py >build/THIRD-PARTY.txt
+	target/release/scopefs-tools licenses >build/THIRD-PARTY.txt
 	install -Dm644 build/THIRD-PARTY.txt $(DESTDIR)/usr/share/doc/scopefs/THIRD-PARTY.txt
-	install -Dm755 -t $(DESTDIR)/usr/bin build/scopefs target/release/scopefsctl target/release/scopefsd
-	install -Dm644 -t $(DESTDIR)/usr/share/scopefs/samba samba/Containerfile samba/smb.conf samba/platform.py samba/network.py samba/containers.py
-	install -Dm755 scripts/scopefs-platform $(DESTDIR)/usr/bin/scopefs-platform
+	install -Dm755 -t $(DESTDIR)/usr/bin build/scopefs target/release/scopefsctl target/release/scopefsd target/release/scopefs-platform
+	install -Dm644 -t $(DESTDIR)/usr/share/scopefs/samba samba/Containerfile samba/smb.conf
 	install -Dm644 samba/scopefs-platform.service $(DESTDIR)/usr/lib/systemd/user/scopefs-platform.service
-	install -Dm755 samba/start $(DESTDIR)/usr/share/scopefs/samba/start
 	install -Dm644 desktop/scopefs.desktop $(DESTDIR)/usr/share/applications/scopefs.desktop
 	install -Dm644 desktop/scopefs.svg $(DESTDIR)/usr/share/icons/hicolor/scalable/apps/scopefs.svg
 package:

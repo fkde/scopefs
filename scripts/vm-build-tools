@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Optional helpers for the disposable Ubuntu amd64 demo, never installed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+cxx=( "${CXX:-c++}" -std=c++20 -O2 -Wall -Wextra -Wpedantic )
+"${cxx[@]}" scripts/vm-guest.cpp -o build/vm-guest $(pkg-config --cflags --libs Qt6Core Qt6Network)
+"${cxx[@]}" scripts/vm-clipboard.cpp -o build/vm-clipboard $(pkg-config --cflags --libs gtk+-3.0)
+"${cxx[@]}" -static scripts/vm-network.cpp -o build/vm-network
+# The imported image runs as UID 65534 even when the builder used umask 077.
+chmod 755 build/vm-network

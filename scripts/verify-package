@@ -11,17 +11,19 @@ for f in usr/bin/{scopefs,scopefsd,scopefsctl} usr/share/icons/hicolor/scalable/
 desktop-file-validate "$root/usr/share/applications/scopefs.desktop"
 mkdir -p "$root/usr/lib/systemd/system"
 cp -a /usr/lib/systemd/system/. "$root/usr/lib/systemd/system"
-test -x "$root/usr/bin/scopefs-platform"
-test -x "$root/usr/lib/scopefs/bind445"
-test -x "$root/usr/lib/scopefs/setup"
-cmp packaging/setup "$root/usr/lib/scopefs/setup"
+for program in usr/lib/scopefs/{setup,platform-init,bind445} usr/bin/scopefs-platform; do
+    test -x "$root/$program"
+    readelf -h "$root/$program" >/dev/null
+done
+test -z "$(find "$root" -name '*.py*' -print -quit)"
 grep -aFq '/usr/lib/scopefs/setup' "$root/usr/bin/scopefs"
 grep -Fxq 'ExecStartPre=/usr/lib/scopefs/setup --image' "$root/usr/lib/systemd/user/scopefsd.service"
 depends=$(dpkg-deb -f "$package" Depends)
-for dep in podman uidmap slirp4netns fuse-overlayfs ca-certificates python3-zeroconf python3-ifaddr dbus-user-session; do
+for dep in podman uidmap slirp4netns fuse-overlayfs ca-certificates dbus-user-session; do
     grep -Eq "(^|, )$dep( |,|$)" <<< "$depends"
 done
-test -f "$root/usr/share/scopefs/samba/platform.py"
+[[ "$depends" != *python* ]]
+test -f "$root/usr/share/scopefs/samba/smb.conf"
 test -f "$root/usr/share/scopefs/samba/Containerfile"
 test ! -e "$root/usr/share/scopefs/samba/image.tar.gz"
 test ! -e "$root/usr/share/doc/scopefs/demo-profile.json"

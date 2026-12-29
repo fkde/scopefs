@@ -7,8 +7,8 @@ pkgdesc='Controlled project views for isolated coding agents'
 arch=('x86_64')
 url='https://github.com/fkde/scopefs'
 license=('MIT' 'OFL-1.1')
-depends=('glibc' 'gcc-libs' 'qt6-base' 'qt6-translations' 'libxcb' 'sqlite' 'python'
-         'libcap' 'fuse3' 'systemd' 'podman>=5' 'passt' 'shadow' 'python-zeroconf' 'python-ifaddr')
+depends=('glibc' 'gcc-libs' 'qt6-base' 'qt6-translations' 'libxcb' 'sqlite'
+         'libcap' 'fuse3' 'systemd' 'podman>=5' 'passt' 'shadow')
 makedepends=('qt6-tools' 'cmake' 'ninja' 'rust>=1.91' 'pkgconf')
 checkdepends=('desktop-file-utils' 'ttf-dejavu')
 optdepends=('gnome-shell-extension-appindicator: ScopeFS status menu in GNOME Shell'
@@ -16,7 +16,7 @@ optdepends=('gnome-shell-extension-appindicator: ScopeFS status menu in GNOME Sh
             'jq: run the optional example scripts')
 options=('!debug' '!lto')
 source=("scopefs-${pkgver}-${pkgrel}.tar.gz")
-sha256sums=('ca84f8b7c76a7830969c1abb66f279dccb6b0d35b2ac780d82321358eef25fb0')
+sha256sums=('a094efa0f2d971c3030898bcbf0682affa6639a4e9f1d6a25808512ed3055f28')
 
 prepare() {
     cd "scopefs-$pkgver-$pkgrel"
@@ -25,17 +25,15 @@ prepare() {
 
 build() {
     cd "scopefs-$pkgver-$pkgrel"
-    cargo build --release --frozen
+    cargo build --release --workspace --frozen
     cmake -S desktop -B build -GNinja -DCMAKE_BUILD_TYPE=Release \
         -DSCOPEFS_SETUP_SAMBA=ON
     cmake --build build --parallel 3
+    cp target/release/scopefs-{qa,tools} build/
 }
 
 check() {
     cd "scopefs-$pkgver-$pkgrel"
-    python packaging/test_setup.py
-    python -B samba/test_network.py
-    python -B samba/test_containers.py
     cargo test --release --workspace --frozen
     QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
     desktop-file-validate desktop/scopefs.desktop
@@ -49,7 +47,12 @@ package() {
     install -Dm644 -t "$pkgdir/usr/share/doc/scopefs" \
         README.md SECURITY.md docs/{manjaro,ipc,security,volumes}.md
 
-    test -x "$pkgdir/usr/lib/scopefs/setup"
+    for program in usr/lib/scopefs/{setup,platform-init,bind445} usr/bin/scopefs-platform; do
+        test -x "$pkgdir/$program"
+        readelf -h "$pkgdir/$program" >/dev/null
+    done
+    test -z "$(find "$pkgdir" -name '*.py*' -print -quit)"
+    [[ " ${depends[*]} " != *' python'* ]]
     grep -aFq /usr/lib/scopefs/setup "$pkgdir/usr/bin/scopefs"
     local unit="$pkgdir/usr/lib/systemd/user/scopefsd.service"
     sed 's/README.md.gz/manjaro.md/' debian/scopefs.scopefsd.user.service > "$unit"

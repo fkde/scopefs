@@ -10,7 +10,7 @@ test "$(scopefsctl profile list --json)" = '[]'
 test "$(scopefsctl status --json)" = '[]'
 systemctl --user is-active --quiet scopefs-platform.service
 podman image exists localhost/scopefs-samba:1
-python3 -c 'import zeroconf, ifaddr'
+test -x build/scopefs-qa
 test ! -e /sys/class/net/testlan
 test ! -e /sys/class/net/peer
 test -z "$(ip -4 route show match 192.168.77.1 | grep -v '^default ' || true)"
@@ -29,9 +29,9 @@ sudo ip -n "$ns" link set lo up
 sudo ip -n "$ns" addr add 192.168.77.2/24 dev peer
 sudo ip -n "$ns" addr add 192.168.78.2/32 dev peer
 sudo ip -n "$ns" link set peer up
-python3 -Bu tests/lan.py start
+build/scopefs-qa lan start
 sudo ip netns exec "$ns" runuser -u "$(id -un)" -- env \
     XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" SCOPEFS_TEST_VM=1 SCOPEFS_TEST_LAN=1 \
-    python3 -Bu tests/lan.py client
-python3 -Bu tests/lan.py stop
+    build/scopefs-qa lan client
+build/scopefs-qa lan stop
 QT_QPA_PLATFORM=offscreen build/desktop-test multiple

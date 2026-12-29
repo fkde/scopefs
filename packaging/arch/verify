@@ -7,6 +7,7 @@ test "$EUID" != 0
 systemd-detect-virt --vm --quiet
 grep -qx 'ID=manjaro' /etc/os-release
 cd "${1:?missing makepkg source directory}"
+test -x build/scopefs-qa
 test ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/scopefs"
 test ! -e "$XDG_RUNTIME_DIR/scopefs/control.sock"
 test ! -e "$HOME/.local/share/containers/storage"
@@ -16,7 +17,7 @@ systemd-analyze --user verify scopefsd.service scopefs-platform.service
 
 scripts/test-first-launch --maximized
 project=$(mktemp -d "$HOME/ScopeFS Probe.XXXXXXXX")
-scopefsctl doctor "$project" --json | python3 -c 'import json,sys; assert json.load(sys.stdin)["source_ok"]'
+build/scopefs-qa check-source "$project"
 if scopefsctl doctor "$HOME" >/dev/null 2>&1; then
     echo 'Home unexpectedly accepted as a project' >&2
     exit 1
@@ -27,15 +28,15 @@ echo 'Project accepted, entire home rejected'
 export TMPDIR="$HOME"
 printf 'Test filesystem %s\n' "$(stat -f -c %T "$TMPDIR")"
 scripts/crash-test
-python3 -u tests/descriptors.py /usr/bin/scopefsd
-python3 -u tests/file_operations.py /usr/bin/scopefsd
-python3 -u tests/shares.py /usr/bin/scopefsd
-python3 -u tests/credentials.py /usr/bin/scopefsd build/desktop-test /usr/share/scopefs/samba/platform.py
+build/scopefs-qa descriptors /usr/bin/scopefsd
+build/scopefs-qa file_operations /usr/bin/scopefsd
+build/scopefs-qa shares /usr/bin/scopefsd
+build/scopefs-qa credentials /usr/bin/scopefsd build/desktop-test /usr/lib/scopefs/platform-init
 build/desktop-test -v1
 systemctl --user start scopefs-platform.service
-python3 -u tests/smb_startup.py
-SCOPEFS_TEST_PLATFORM=1 python3 -u tests/volumes.py
-python3 -u tests/smb_stress.py
+build/scopefs-qa smb_startup
+SCOPEFS_TEST_PLATFORM=1 build/scopefs-qa volumes
+build/scopefs-qa smb_stress
 test "$(scopefsctl profile list --json)" = '[]'
 test "$(scopefsctl status --json)" = '[]'
 echo 'ScopeFS Manjaro acceptance OK'

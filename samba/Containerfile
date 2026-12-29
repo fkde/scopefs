@@ -5,5 +5,5 @@ RUN export DEBIAN_FRONTEND=noninteractive && apt-get update && \
     rm -rf /var/lib/apt/lists/* && mkdir -p /workspace /run/samba /var/lib/samba/private && \
     useradd --no-create-home --shell /usr/sbin/nologin agent
 COPY smb.conf /etc/samba/smb.conf
-COPY start /usr/local/bin/start
-ENTRYPOINT ["/bin/sh", "/usr/local/bin/start"]
+COPY platform-init /usr/local/bin/platform-init
+ENTRYPOINT ["/usr/local/bin/platform-init"]

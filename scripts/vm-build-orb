@@ -1,0 +1,11 @@
+#!/bin/bash
+# Import only the standalone Linux binary. No registry access or project files.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $(docker context show) = orbstack ]]
+test -f build/vm-network
+test -x build/vm-network
+test ! -L build/vm-network
+file build/vm-network | grep -Eq 'ELF 64-bit.*x86-64.*statically linked'
+COPYFILE_DISABLE=1 tar --no-xattrs -cf - -C build vm-network |
+  docker --context orbstack import --platform linux/amd64 - localhost/scopefs-demo-forwarder:1

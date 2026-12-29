@@ -13,7 +13,7 @@ cargo build --frozen --workspace
 cargo test --frozen --workspace -- --ignored --test-threads=1
 export PATH="$PWD/target/debug:$PATH"
 for test in descriptors file_operations shares; do
-    python3 -Bu "tests/$test.py" target/debug/scopefsd
+    target/debug/scopefs-qa "$test" target/debug/scopefsd
 done
-python3 -Bu tests/credentials.py target/debug/scopefsd build/desktop-test samba/platform.py --gui-only
-python3 -Bu tests/desktop_local.py target/debug/scopefsd build/desktop-test
+target/debug/scopefs-qa credentials target/debug/scopefsd build/desktop-test target/debug/platform-init --gui-only
+target/debug/scopefs-qa desktop_local target/debug/scopefsd build/desktop-test

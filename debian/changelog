@@ -12,6 +12,8 @@ scopefs (0.1.0-34) noble; urgency=medium
     grants. Protect id_rsa, *.p12 and .npmrc on creation and import.
   * Prepare shares and enable both user services automatically when the
     desktop first starts. Install the required runtime dependencies.
+  * Use native Rust programs for setup, SMB sharing, service discovery,
+    package tools and acceptance tests. Drop direct Python dependencies.
   * License ScopeFS under MIT. Build Samba locally with rootless Podman
     on both distributions and keep test profiles out of binary packages.
 

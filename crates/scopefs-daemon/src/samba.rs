@@ -26,6 +26,7 @@ fn ready(name: &str, password: &str) -> bool {
             "1",
             "5",
             PODMAN,
+            "--remote=false",
             "exec",
             "-i",
             "--env",
@@ -92,6 +93,7 @@ impl Share {
         let mut command = Command::new(PODMAN);
         command
             .args([
+                "--remote=false",
                 "run",
                 "--rm",
                 "--replace",
@@ -142,7 +144,7 @@ impl Share {
                             }
                             if attempt % 8 == 0 {
                                 let _ = limits::restore(&mut Command::new(PODMAN))
-                                    .args(["stop", "--ignore", "-t", "1", &name])
+                                    .args(["--remote=false", "stop", "--ignore", "-t", "1", &name])
                                     .stdout(Stdio::null())
                                     .status();
                             }

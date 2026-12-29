@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
-# D02 only in a dedicated VM. First argument is the old development .deb.
+# D02 only in a dedicated VM. Expect schema 1 unless explicitly testing
+# 0.1.0-1 (--schema-2) or the historical SQL fixture (--fixture-v1).
 set -euo pipefail
 umask 077
 test "${SCOPEFS_TEST_VM:-}" = 1
 systemd-detect-virt --vm
 test "$(id -u)" != 0
+test -x build/scopefs-tools
+case "${3:-}" in
+  "") schema=1 ;;
+  --schema-2) schema=2 ;;
+  --fixture-v1) schema=fixture-v1 ;;
+  *) echo "Usage: $0 OLD.deb NEW.deb [--schema-2|--fixture-v1]" >&2; exit 2 ;;
+esac
+test "$#" -le 3
 old=$(realpath "$1")
 new=$(realpath "$2")
 root=$(mktemp -d)
@@ -15,25 +24,22 @@ if systemctl --user is-active -q scopefsd; then
   systemctl --user stop scopefsd
 fi
 sudo apt-get -y --allow-downgrades install "$old"
-systemctl --user set-environment XDG_DATA_HOME="$root/data"
+data=$root/data
+systemctl --user set-environment XDG_DATA_HOME="$data"
 trap 'systemctl --user unset-environment XDG_DATA_HOME' EXIT
 systemctl --user daemon-reload
 systemctl --user start scopefsd
 sleep 1
 scopefsctl doctor
 systemctl --user stop scopefsd
-db=$root/data/scopefs/scopefs.sqlite3
-python3 - "$db" "$root/project" <<'PY'
-# The first development package supports doctor only. Seed a v1 test
-# database while the daemon is stopped to exercise a non-empty migration.
-import sqlite3,sys
-c=sqlite3.connect(sys.argv[1])
-assert c.execute("pragma user_version").fetchone()==(1,)
-c.execute("insert into profiles(id,name,source,mode,revision) values ('d02','Migration',?,'read_only',4)",(sys.argv[2],))
-c.execute("insert into rules values ('d02','/','self','allow','allow','inherit','inherit','inherit')")
-c.execute("insert into exclusions values ('d02','**/.env*')")
-c.commit()
-PY
+if [[ $schema == fixture-v1 ]]; then
+  # Keep the older package's database intact and start with a fresh v1 file.
+  data=$root/fixture-v1
+  mkdir -p "$data/scopefs"
+  systemctl --user set-environment XDG_DATA_HOME="$data"
+fi
+db=$data/scopefs/scopefs.sqlite3
+build/scopefs-tools migration seed "$db" "$root/project" "$schema"
 sudo apt-get -y install "$new"
 systemctl --user daemon-reload
 systemctl --user start scopefsd
@@ -41,16 +47,7 @@ sleep 1
 scopefsctl profile export Migration > "$root/export"
 jq -e --arg src "$root/project" '.source==$src and .rules[0].visible=="allow" and .exclude==["**/.env*"]' "$root/export"
 scopefsctl profile list --json | jq -e '.[0].revision==4'
-python3 - "$db" <<'PY'
-import sqlite3,sys,pathlib
-p=pathlib.Path(sys.argv[1])
-for path,version in [(p,5),(next(p.parent.glob("*.bak")),1)]:
- c=sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)
- assert c.execute("pragma user_version").fetchone()==(version,)
- assert c.execute("pragma integrity_check").fetchone()==("ok",)
- assert c.execute("select count(*) from profiles").fetchone()==(1,)
- print("Schema",version,"OK")
-PY
+build/scopefs-tools migration verify "$db" "$schema"
 test "$(scopefsctl status --json)" = '[]'
 systemctl --user stop scopefsd
 sha256sum "$db" >"$root/database.sha"

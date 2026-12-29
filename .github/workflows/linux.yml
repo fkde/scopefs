@@ -17,7 +17,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qt6-base-dev qt6-l10n-tools libxcb1-dev libsqlite3-dev ninja-build fuse3
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+          version=$(awk -F'"' '/^channel *=/ {print $2}' rust-toolchain.toml)
+          test -n "$version"
           rustup toolchain install "$version" --profile minimal --component clippy
           echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
           sudo modprobe fuse
@@ -28,3 +29,7 @@ jobs:
           cargo fetch --locked
           cargo clippy --workspace --all-targets --frozen -- -D warnings
           scripts/test-source
+      - name: Verify the Manjaro source archive
+        run: |
+          digest=$(target/debug/scopefs-tools source --checksum)
+          grep -Fx "sha256sums=('$digest')" packaging/arch/PKGBUILD

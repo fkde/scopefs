@@ -1,0 +1,18 @@
+[package]
+name = "scopefs-qa"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+libc.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+socket2 = "0.6"
+tar = { version = "0.4", default-features = false }
+mdns-sd = { version = "0.23.1", default-features = false }
+nix = { version = "0.29", features = ["socket", "uio"] }

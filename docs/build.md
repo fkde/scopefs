@@ -31,7 +31,7 @@ Der Containerstarter benötigt jq und Podman sowie einen aktiven Mount der insta
 Auf Ubuntu 24.04 amd64 mit aktivierten Updates und Universe installieren.
 
 ```sh
-sudo apt install build-essential debhelper dpkg-dev cmake ninja-build pkg-config qt6-base-dev qt6-l10n-tools libxcb1-dev libsqlite3-dev rustc-1.91 cargo-1.91 python3 lintian desktop-file-utils systemd jq fuse3 fonts-dejavu-core
+sudo apt install build-essential debhelper dpkg-dev cmake ninja-build pkg-config qt6-base-dev qt6-l10n-tools libxcb1-dev libsqlite3-dev rustc-1.91 cargo-1.91 lintian desktop-file-utils systemd jq fuse3 fonts-dejavu-core
 make bootstrap
 make build
 make test
@@ -42,9 +42,11 @@ QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.5 build/desktop-test
 
 Rust 1.91.1, Cargo.lock und die native Linux-Anbindung von fuser 0.16 werden verwendet. Das Makefile bevorzugt /usr/lib/rust-1.91/bin. Nur bootstrap benötigt das Netz für Cargo. Der Paketbau erfolgt mit --frozen. Ein separater Builder benötigt den vorbereiteten Cache. Die Qt-Tests laufen offscreen. `make run` trennt Entwicklungsdaten per XDG. `make clean` entfernt generierte Builddateien. Fremdlizenzen stehen im Paket unter /usr/share/doc/scopefs/THIRD-PARTY.txt.gz.
 
+`scopefs-qa` führt die Integrationstests aus. `scopefs-tools` erzeugt das Manjaro-Quellarchiv und die Lizenzübersicht und prüft Datenbankmigrationen. Beide Programme bleiben auf dem Build- oder Testsystem. Für die Standardeinrichtung und die Freigaben nutzt ScopeFS Rust. Die Qt-Oberfläche und der kleine Porthelfer verwenden C++.
+
 Für eine paketfreie Prüfung auf einem frischen Linux-System mit FUSE 3 und vorbereitetem Cargo-Cache `SCOPEFS_TEST_VM=1 scripts/test-source` aufrufen. Der Test verwendet private XDG-Verzeichnisse, echte FUSE-Ansichten und beim Qt-Gruppentest simulierte Servermeldungen. Die [CI](../.github/workflows/linux.yml) führt diese Prüfung in einem Wegwerfsystem aus. Der vollständige SMB-Lauf prüft zusätzlich echte verschlüsselte Verbindungen und die Trennung der Konten. Die Standardlast beträgt zweimal 3.000 Dateien. Mit `SCOPEFS_STRESS_FILES=10000` oder `50000` lässt sie sich erhöhen.
 
-Die vollständige Abnahme läuft als gewöhnlicher Benutzer in einer leeren Wegwerf-VM. Dort Podman, uidmap, slirp4netns, fuse-overlayfs, busybox-static, jq, python3, libqt6test6 und eine laufende grafische Sitzung bereitstellen. Auf dem Builder `cc -O2 -static tests/hold.c -o build/hold` ausführen und build/hold, build/desktop-test, scripts/, tests/, samba/ und das geprüfte DEB in die VM übertragen. Das kleine Image entsteht lokal aus BusyBox und dem Testprogramm, ohne Registry.
+Die vollständige Abnahme läuft als gewöhnlicher Benutzer in einer leeren Wegwerf-VM. Dort Podman, uidmap, slirp4netns, fuse-overlayfs, busybox-static, jq, smbclient, libqt6test6 und eine laufende grafische Sitzung bereitstellen. Auf dem Builder `c++ -O2 -static tests/hold.cpp -o build/hold` ausführen und `build/hold`, `build/desktop-test`, `build/scopefs-qa`, `build/scopefs-tools`, `scripts/`, `tests/`, `samba/` und das geprüfte DEB in die VM übertragen. Das kleine Image entsteht lokal aus BusyBox und dem Testprogramm, ohne Registry.
 
 ```sh
 scripts/test-image build/hold

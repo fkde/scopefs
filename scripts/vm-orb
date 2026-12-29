@@ -8,7 +8,7 @@ pid=$1
 command -v docker >/dev/null
 [[ $(docker context show) = orbstack ]]
 orb() { docker --context orbstack "$@"; }
-orb image inspect python:3.12-slim >/dev/null
+orb image inspect localhost/scopefs-demo-forwarder:1 >/dev/null
 has_vm() {
   kill -0 "$pid" 2>/dev/null &&
     [[ $(/usr/sbin/lsof -nP -a -p "$pid" -iTCP@127.0.0.1:1445 -sTCP:LISTEN -t) = "$pid" ]]
@@ -35,8 +35,7 @@ trap 'exit 0' TERM INT
 cid=$(orb run --rm --detach --pull=never --network "$net" --name scopefs \
   --label "dev.scopefs.vm=$pid" --user 65534:65534 --read-only --cap-drop=ALL \
   --security-opt=no-new-privileges --pids-limit=24 --memory=64m \
-  --mount "type=bind,src=$(cd ../scripts && pwd)/vm-network.py,dst=/vm-network.py,readonly" \
-  python:3.12-slim python -IBu /vm-network.py)
+  --platform linux/amd64 localhost/scopefs-demo-forwarder:1 /vm-network)
 # Tell the guest which private IP is reachable through this exact forward.
 for attempt in {1..50}; do
   has_vm || exit 1
