@@ -27,6 +27,7 @@ install:
 	install -Dm755 build/bind445 $(DESTDIR)/usr/lib/scopefs/bind445
 	target/release/scopefs-tools licenses >build/THIRD-PARTY.txt
 	install -Dm644 -t $(DESTDIR)/usr/share/doc/scopefs/docs docs/ipc.md docs/security.md docs/volumes.md
+	install -Dm644 -t $(DESTDIR)/usr/share/doc/scopefs/docs/screenshots docs/screenshots/*.png
 	install -Dm644 build/THIRD-PARTY.txt $(DESTDIR)/usr/share/doc/scopefs/THIRD-PARTY.txt
 	install -Dm755 -t $(DESTDIR)/usr/bin build/scopefs target/release/scopefsctl target/release/scopefsd target/release/scopefs-platform
 	install -Dm644 -t $(DESTDIR)/usr/share/scopefs/samba samba/Containerfile samba/smb.conf

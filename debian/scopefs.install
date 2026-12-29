@@ -6,5 +6,6 @@ usr/share/applications/*
 usr/share/icons/*
 usr/share/doc/scopefs/THIRD-PARTY.txt
 usr/share/doc/scopefs/docs/*.md
+usr/share/doc/scopefs/docs/screenshots/*.png
 usr/share/scopefs/samba/*
 usr/lib/systemd/user/scopefs-platform.service

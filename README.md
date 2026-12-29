@@ -6,7 +6,16 @@ ScopeFS creates a filtered filesystem with FUSE. Use it locally or share it over
 
 **v0.1.0 pre-release** · Package revision **0.1.0-34** · [Releases](https://github.com/fkde/scopefs/releases) · [Security model](docs/security.md) · [Report a vulnerability](SECURITY.md) · [MIT license](LICENSE)
 
-![ScopeFS file tree showing permissions and excluded files](docs/screenshots/files.png)
+![Files view for Website with edit access to src, read access to docs and three excluded entries](docs/screenshots/files.png)
+
+<details>
+<summary>See the same project in Agent view</summary>
+
+The agent can see 12 of the 20 files. The ignore file hides `.env.local`, `.git/` and `node_modules/` along with their contents.
+
+![Agent view for Website showing the visible files and their permissions](docs/screenshots/agent-view.png)
+
+</details>
 
 ## Before you start
 
@@ -81,9 +90,19 @@ Open **ScopeFS** from your application menu. The package manager installs the de
 
 Exclusions ignore case, so `.env*` also blocks `.ENV.local`. Explicit path permissions remain case-sensitive. New projects and imports include `**/id_rsa`, `**/*.p12` and `**/.npmrc`. Add these patterns manually to existing profiles if needed.
 
-Choose your language, theme and view under **Settings → Appearance**. Minimal view lets you switch shares on and off without the file tree.
+## Manage shares in Minimal view
 
-![Minimal view with one active local share](docs/screenshots/minimal.png)
+<img align="left" width="36%" src="docs/screenshots/minimal.png" alt="Minimal view with Website shared locally, actions for Mobile app and Design kit selected for setup">
+
+Open [**Settings → Appearance**](docs/volumes.md#switch-views), set **View** to **Minimal** and select **Back**. Use the gear beside **+** to change the view, language or theme.
+
+Use the switch beside a project to start or stop sharing. **Local only** means other computers cannot connect.
+
+Hover over an inactive project to edit its ignore file, rename it or remove it from ScopeFS.
+
+For a project marked **New**, select **Set permissions** to open the file tree in Full view. Sharing stays off until you turn it on.
+
+<br clear="left">
 
 ## Troubleshooting and removal
 

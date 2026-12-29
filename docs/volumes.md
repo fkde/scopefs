@@ -15,6 +15,8 @@ Select the gear icon, then **Settings → Appearance → View**. In Minimal view
 
 New projects start with access blocked. Select **Set permissions** to open the project in Full view. You can switch back to Minimal after setup.
 
+![Appearance settings with English, Minimal view and the dark color scheme selected](screenshots/appearance.png)
+
 ### Window controls
 
 Use **Minimize**, **Maximize** or **Restore**, and **Close** in the upper right of the main window and dialogs. Double-click empty space at the top to toggle maximization or drag there to move the window. Drag edges or corners to resize. Minimizing a dialog also minimizes its main window.
