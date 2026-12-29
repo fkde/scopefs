@@ -1,0 +1,19 @@
+Source: scopefs
+Section: utils
+Priority: optional
+Maintainer: ScopeFS Project <108589656+fkde@users.noreply.github.com>
+Homepage: https://github.com/fkde/scopefs
+Build-Depends: debhelper-compat (= 13), dpkg-dev, python3, cmake, ninja-build, pkg-config, qt6-base-dev, qt6-l10n-tools, libxcb1-dev, libsqlite3-dev, rustc-1.91 | rustc (>= 1.91), cargo-1.91 | cargo (>= 1.91)
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: scopefs
+Architecture: any
+Depends: libcap2-bin, python3, ${shlibs:Depends}, ${misc:Depends}, fuse3, qt6-qpa-plugins, qt6-translations-l10n, systemd
+Recommends: podman, jq, slirp4netns, uidmap, python3-zeroconf, python3-ifaddr
+Suggests: avahi-utils, gnome-shell-extension-appindicator
+Description: Controlled project views for isolated coding agents
+ Manage private, per-session FUSE views of selected files and directories.
+ Includes a Qt desktop application in German and English, a command-line
+ client and a local user service. The view requires separate process
+ isolation.

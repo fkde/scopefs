@@ -1,0 +1,57 @@
+# Build in a Manjaro x86_64 environment. See docs/manjaro.md.
+pkgname=scopefs
+pkgver=0.1.0
+pkgrel=34
+install=scopefs.install
+pkgdesc='Controlled project views for isolated coding agents'
+arch=('x86_64')
+url='https://github.com/fkde/scopefs'
+license=('MIT' 'OFL-1.1')
+depends=('glibc' 'gcc-libs' 'qt6-base' 'qt6-translations' 'libxcb' 'sqlite' 'python'
+         'libcap' 'fuse3' 'systemd' 'podman>=5' 'passt' 'shadow' 'python-zeroconf' 'python-ifaddr')
+makedepends=('qt6-tools' 'cmake' 'ninja' 'rust>=1.91' 'pkgconf')
+checkdepends=('desktop-file-utils' 'ttf-dejavu')
+optdepends=('gnome-shell-extension-appindicator: ScopeFS status menu in GNOME Shell'
+            'avahi: manual ScopeFS announcements with --announce'
+            'jq: run the optional example scripts')
+options=('!debug' '!lto')
+source=("scopefs-${pkgver}-${pkgrel}.tar.gz")
+sha256sums=('6b3695f3449b66b0e7a4d92fe4c3756012143eb5318aee279ed722b571d3a462')
+
+prepare() {
+    cd "scopefs-$pkgver-$pkgrel"
+    cargo fetch --locked
+}
+
+build() {
+    cd "scopefs-$pkgver-$pkgrel"
+    cargo build --release --frozen
+    cmake -S desktop -B build -GNinja -DCMAKE_BUILD_TYPE=Release \
+        -DSCOPEFS_SETUP_SAMBA=ON
+    cmake --build build --parallel 3
+}
+
+check() {
+    cd "scopefs-$pkgver-$pkgrel"
+    python packaging/arch/test_setup.py
+    python -B samba/test_network.py
+    python -B samba/test_containers.py
+    cargo test --release --workspace --frozen
+    QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+    desktop-file-validate desktop/scopefs.desktop
+}
+
+package() {
+    cd "scopefs-$pkgver-$pkgrel"
+    make install DESTDIR="$pkgdir"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/scopefs/LICENSE"
+    install -Dm644 -t "$pkgdir/usr/share/man/man1" docs/*.1
+    install -Dm644 -t "$pkgdir/usr/share/doc/scopefs" \
+        README.md SECURITY.md docs/{manjaro,ipc,security,volumes}.md
+
+    install -Dm755 packaging/arch/setup "$pkgdir/usr/lib/scopefs/setup"
+    local unit="$pkgdir/usr/lib/systemd/user/scopefsd.service"
+    sed -e 's/README.md.gz/manjaro.md/' \
+        -e '/^\[Service\]/a ExecStartPre=/usr/lib/scopefs/setup --image\nTimeoutStartSec=22min' \
+        debian/scopefs.scopefsd.user.service > "$unit"
+}

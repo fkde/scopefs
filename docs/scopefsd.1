@@ -1,0 +1,22 @@
+.TH SCOPEFSD 1 "2026-12-21" "ScopeFS 0.1.0"
+.SH NAME
+scopefsd \- per-user ScopeFS daemon
+.SH SYNOPSIS
+.B scopefsd
+.SH DESCRIPTION
+Start with systemctl \-\-user start scopefsd.service.
+The daemon owns the SQLite database and serves private FUSE views.
+The control socket accepts local connections from the same user only.
+Local CLI mounts are transient. Explicitly registered SMB volumes
+restart with new sessions if their authorized revision is unchanged.
+Revoke the volume before stopping the service to disable restart.
+.SH FILES
+.TP
+.I $XDG_RUNTIME_DIR/scopefs/control.sock
+Management socket.
+.TP
+.I $XDG_DATA_HOME/scopefs/scopefs.sqlite3
+Private database. XDG_DATA_HOME defaults to ~/.local/share.
+.SH SEE ALSO
+.BR scopefs (1),
+.BR scopefsctl (1)

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# No package, installation or system service required. Run on a disposable Linux host.
+set -euo pipefail
+test "${SCOPEFS_TEST_VM:-}" = 1
+test "$EUID" != 0
+test -r /dev/fuse
+test -w /dev/fuse
+if [[ -x /usr/lib/rust-1.91/bin/cargo ]]; then export PATH="/usr/lib/rust-1.91/bin:$PATH"; fi
+command -v fusermount3
+cd "$(dirname "$0")/.."
+env -u SCOPEFS_TEST_VM -u SCOPEFS_TEST_LAN -u SCOPEFS_TEST_MAC_DEMO -u SCOPEFS_CREDENTIAL_TEST make test
+cargo build --frozen --workspace
+cargo test --frozen --workspace -- --ignored --test-threads=1
+export PATH="$PWD/target/debug:$PATH"
+for test in descriptors file_operations shares; do
+    python3 -Bu "tests/$test.py" target/debug/scopefsd
+done
+python3 -Bu tests/credentials.py target/debug/scopefsd build/desktop-test samba/platform.py --gui-only
+python3 -Bu tests/desktop_local.py target/debug/scopefsd build/desktop-test

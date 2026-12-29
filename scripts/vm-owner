@@ -1,0 +1,10 @@
+#!/bin/bash
+# Keep the owner password out of command arguments, logs and shell history.
+set -eu
+test -t 1 || { echo "Nur im Terminal ausführen." >&2; exit 1; }
+vm="$(cd "$(dirname "$0")/../.vm" && pwd)"
+host=$("$vm/../scripts/vm-ip")
+printf 'ScopeFS  ·  smb://%s/Volumes\n' "$host"
+exec ssh -t -F /dev/null -i "$vm/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+  -o UserKnownHostsFile="$vm/known_hosts" -o StrictHostKeyChecking=yes \
+  -p 22491 demo@127.0.0.1 'scopefs-platform --owner-login'

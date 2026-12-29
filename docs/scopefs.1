@@ -1,0 +1,24 @@
+.TH SCOPEFS 1 "2026-12-21" "ScopeFS 0.1.0"
+.SH NAME
+scopefs \- manage filtered project views in a Qt desktop session
+.SH SYNOPSIS
+.B scopefs
+.SH DESCRIPTION
+Add a local directory as a volume, define ignore patterns and grant
+permissions using the tree selection. The default is read-only.
+Changes in direct mode affect the original files immediately.
+New projects start inactive. Active projects share a local SMB 3 server
+using the rootless Podman image localhost/scopefs-samba:1.
+Exclusions ignore case. Path permissions remain case-sensitive.
+Closing the window keeps the session active. Run as the desktop user.
+.SH PANEL
+With a system tray, closing the window hides it. Click the ScopeFS icon
+to see active SMB shares, open a volume or deactivate one or all shares.
+Ctrl+Shift+D inside the main window deactivates all SMB shares.
+For a desktop-wide keyboard shortcut, bind scopefsctl revoke-shares
+in the desktop keyboard settings. GNOME needs AppIndicator support.
+.SH SECURITY
+Use a disposable copy. Agent processes need separate isolation.
+.SH SEE ALSO
+.BR scopefsctl (1),
+.BR scopefsd (1)

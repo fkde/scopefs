@@ -1,0 +1,48 @@
+#!/bin/bash
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+install -d /etc/scopefs
+touch /etc/scopefs/mac-demo
+grep -qw scopefs-demo /etc/hosts || echo "127.0.1.1 scopefs-demo" >>/etc/hosts
+apt-get update
+apt-get install -y --no-install-recommends podman uidmap slirp4netns fuse-overlayfs dbus-x11 openbox lxpanel pcmanfm xterm fonts-dejavu-core xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xinit xauth xserver-xorg-video-fbdev xfonts-base busybox-static libqt6test6 jq fuse3 xdg-utils
+install -d -o demo -g demo /home/demo/.config/openbox
+# LXPanel on Noble can reserve the full width but crop the tray to the
+# minimum width of the taskbar. Let this demo's panel fit its contents.
+panel=/home/demo/.config/lxpanel/default/panels/panel
+if [ ! -e "$panel" ]; then
+    install -d -o demo -g demo /home/demo/.config/lxpanel /home/demo/.config/lxpanel/default "${panel%/*}"
+    sed -e 's/widthtype=percent/widthtype=request/' -e 's/allign=left/allign=right/' \
+        -e 's/expand=1/expand=0/' -e 's/^    margin=0$/    margin=60/' \
+        /etc/xdg/lxpanel/default/panels/panel > "$panel"
+    chown demo:demo "$panel"
+fi
+cat >/home/demo/.xinitrc <<'END'
+#!/bin/sh
+xset s off
+xset -dpms
+output=$(xrandr | awk '/ connected/{print $1;exit}')
+native=$(xrandr | awk '/^[ ]+[0-9]+x[0-9]+/ && /\+/ { print $1; exit }')
+# Only the graphical VM needs this. Native Linux desktops supply their own
+# scale. Keep a readable fallback for the small headless QEMU display.
+if [ -n "$native" ] && [ "${native%x*}" -ge 2800 ] && [ "${native#*x}" -ge 1600 ] &&
+   command -v xrdb >/dev/null && xrandr --output "$output" --mode "$native"; then
+    printf 'Xft.dpi: 192\nXcursor.size: 40\n' | xrdb -merge
+    export GDK_SCALE=2 GDK_DPI_SCALE=0.5
+else
+    xrandr --output "$output" --mode 1440x900 || :
+fi
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY
+exec openbox-session
+END
+cat >/home/demo/.config/openbox/autostart <<'END'
+xsetroot -solid '#254654'
+lxpanel &
+[ ! -x /usr/bin/scopefs ] || /usr/bin/scopefs --maximized &
+END
+chown demo:demo /home/demo/.config /home/demo/.xinitrc /home/demo/.config/openbox/autostart
+echo 'if [ "$(tty)" = /dev/tty1 ]; then exec startx; fi' >>/home/demo/.profile
+mkdir -p /etc/systemd/system/getty@tty1.service.d
+printf '[Service]\nExecStart=\nExecStart=-/sbin/agetty --autologin demo --noclear %%I linux\n' >/etc/systemd/system/getty@tty1.service.d/override.conf
+systemctl daemon-reload
+systemctl restart getty@tty1

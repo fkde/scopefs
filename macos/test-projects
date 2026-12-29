@@ -1,0 +1,139 @@
+#!/usr/bin/python3
+"""Exercise mounted, read-only samples without detaching the original mounts."""
+import argparse
+from pathlib import Path
+import runpy
+import subprocess as sp
+import tempfile
+from Foundation import (NSDirectoryEnumerationSkipsHiddenFiles, NSFileManager, NSURL,
+                        NSURLIsDirectoryKey, NSURLIsHiddenKey, NSURLIsReadableKey,
+                        NSURLVolumeIsBrowsableKey, NSURLVolumeIsReadOnlyKey)
+
+def check_picker(path):
+    """Open our own directory picker and cancel it without changing any app."""
+    import time
+    from AppKit import NSApplication, NSApplicationActivationPolicyAccessory, NSOpenPanel
+    from Foundation import NSDate, NSRunLoop
+
+    app = NSApplication.sharedApplication()
+    app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
+    app.finishLaunching()
+    panel = NSOpenPanel.openPanel()
+    panel.setTitle_('ScopeFS · Test der Projektauswahl')
+    panel.setCanChooseFiles_(False)
+    panel.setCanChooseDirectories_(True)
+    panel.setCanCreateDirectories_(False)
+    panel.setAllowsMultipleSelection_(False)
+    panel.setDirectoryURL_(NSURL.fileURLWithPath_isDirectory_(str(path), True))
+    done = []
+    loop = NSRunLoop.currentRunLoop()
+    try:
+        panel.beginWithCompletionHandler_(lambda result: done.append(result))
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline and not done:
+            loop.runUntilDate_(NSDate.dateWithTimeIntervalSinceNow_(0.1))
+            if (panel.isVisible() and panel.directoryURL() and panel.directoryURL().path() == str(path)
+                    and any(url.path() == str(path) for url in panel.URLs())):
+                print('Project selectable in a native macOS folder picker', flush=True)
+                return
+        raise AssertionError('The project was not selected in the folder picker')
+    finally:
+        if not done:
+            panel.cancel_(None)
+        loop.runUntilDate_(NSDate.dateWithTimeIntervalSinceNow_(0.3))
+
+
+if not __debug__:
+    raise SystemExit('Run with assertions enabled.')
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--picker', action='store_true', help='Test the native macOS folder picker')
+parser.add_argument('--finder', action='store_true', help='Check the existing native Example mount on the private VM network')
+args = parser.parse_args()
+if args.finder:
+    import os
+    import time
+    path = Path('/Volumes/Example')
+    remote = sp.check_output([Path(__file__).resolve().parents[1]/'scripts/vm-ip'], text=True).strip()
+    def session():
+        line = next(row for row in sp.check_output(['/sbin/mount'], text=True).splitlines()
+                    if f'@{remote}/Example on {path} (smbfs,' in row)
+        assert 'nobrowse' not in line
+        return path.stat().st_dev, line
+
+    original = session()
+    with (path/'composer.json').open('rb', buffering=0) as held:
+        data = held.read()
+        assert data
+        for _ in range(2):
+            listing = sp.check_output(['smbutil', 'view', '-N', '//'+remote], text=True, timeout=30)
+            assert 'Example' in listing
+            sp.run(['open', '-g', 'smb://'+remote+'/Example'], check=True, timeout=30)
+            time.sleep(2)
+            assert session() == original and os.pread(held.fileno(), len(data), 0) == data
+        if args.picker:
+            check_picker(path)
+        assert session() == original and (path/'composer.json').read_bytes() == data
+        assert not (path/'.env').exists()
+    print('Finder URL reopened twice, listing and original file descriptor retained')
+    raise SystemExit(0)
+helper = runpy.run_path(str(Path(__file__).with_name('ScopeFS-Projekte.command')))
+shares = {name: row for name, row in helper['projects']().items()
+          if name in ('Example', 'PHP Coding') and row[2] == 'read_only'}
+base = helper['BASE']
+assert shares, 'Activate a read-only sample project'
+fm = NSFileManager.defaultManager()
+keys = [NSURLIsDirectoryKey, NSURLIsReadableKey, NSURLVolumeIsBrowsableKey, NSURLVolumeIsReadOnlyKey]
+urls, error = fm.contentsOfDirectoryAtURL_includingPropertiesForKeys_options_error_(
+    NSURL.fileURLWithPath_(str(base)), keys, NSDirectoryEnumerationSkipsHiddenFiles, None)
+assert not error
+visible = {Path(url.path()): url for url in urls}
+for name, row in shares.items():
+    path = base / name
+    assert path in visible and helper['mounted'](path) == row[0], 'Run ScopeFS-Projekte.command first'
+    assert not helper['attach'](path, row), 'A second invocation should reuse the mount'
+    url = visible[path]
+    values, error = url.resourceValuesForKeys_error_(keys + [NSURLIsHiddenKey], None)
+    assert not error and values[NSURLIsDirectoryKey] and values[NSURLIsReadableKey]
+    assert values[NSURLVolumeIsReadOnlyKey] and not values[NSURLIsHiddenKey]
+    assert not values[NSURLVolumeIsBrowsableKey], 'Reconnect the project with the new launcher'
+    items, error = fm.contentsOfDirectoryAtURL_includingPropertiesForKeys_options_error_(
+        url, None, NSDirectoryEnumerationSkipsHiddenFiles, None)
+    assert not error and {'composer.json', 'README.md', 'src'} <= {u.lastPathComponent() for u in items}
+    print(name, 'visible as folder, read-only and reusable', flush=True)
+
+if args.picker:
+    check_picker(base/next(iter(shares)))
+
+reader = """
+from pathlib import Path
+import sys, time
+directory = Path(sys.argv[1])
+for _ in range(25):
+    assert (directory/'composer.json').read_text().strip() == '{}'
+    assert (directory/'src/Allowed.php').is_file()
+    assert not (directory/'.env').exists()
+    assert not (directory/'.gitea/deploy.yaml').exists()
+    assert not (directory/'debug.log').exists()
+    time.sleep(0.25)
+"""
+with tempfile.TemporaryDirectory(prefix='parallel.', dir=helper['VM']) as temp:
+    sample = next(iter(shares))
+    second = Path(temp)/sample
+    paths = [base/name for name in shares]
+    try:
+        assert helper['attach'](second, shares[sample])
+        for path in [*paths, second]:
+            status = sp.check_output(['/usr/bin/smbutil','statshares','-m',path],text=True)
+            fields = dict(line.split() for line in status.splitlines() if len(line.split()) == 2)
+            assert fields['SMB_VERSION'].startswith('SMB_3')
+            assert fields['SIGNING_ON'] == fields['ENCRYPTION_REQUIRED'] == 'TRUE'
+        jobs = [sp.Popen(['/usr/bin/python3','-B','-c',reader,path])
+                for path in [paths[0],paths[0],paths[-1],second]]
+        assert [job.wait(timeout=60) for job in jobs] == [0]*4
+        print(len(paths) + 1, 'encrypted mounts and four concurrent readers OK')
+    finally:
+        if helper['mounted'](second) == shares[sample][0]:
+            helper['eject'](sample, base=Path(temp))
+for name, row in shares.items():
+    assert helper['mounted'](base/name) == row[0] and (base/name/'composer.json').is_file()
+print('Original mounts still readable after disconnecting the extra session')

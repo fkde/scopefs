@@ -1,0 +1,14 @@
+.vm/
+target/
+build/
+/dist/
+__pycache__/
+debian/.debhelper/
+debian/scopefs/
+debian/tmp/
+debian/*.log
+debian/*.substvars
+debian/files
+debian/debhelper-build-stamp
+*.user
+.DS_Store

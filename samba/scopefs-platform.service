@@ -1,0 +1,17 @@
+[Unit]
+Description=ScopeFS - SMB server and local network discovery
+After=scopefsd.service
+PartOf=scopefsd.service
+Requires=scopefsd.service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/scopefs-platform
+Restart=on-failure
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=75
+UMask=0077
+
+[Install]
+WantedBy=default.target

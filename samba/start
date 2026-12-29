@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+umask 077
+test -s /credential
+case "$1" in
+  ro) ;;
+  rw) sed -i 's/^   read only = yes$/   read only = no/' /etc/samba/smb.conf ;;
+  *) exit 2 ;;
+esac
+(cat /credential; cat /credential) | smbpasswd -s -a agent >/dev/null
+exec smbd --foreground --no-process-group --debug-stdout

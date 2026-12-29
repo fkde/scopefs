@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""One-time setup of two synthetic read-only volumes in the ScopeFS demo guest."""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess as sp
+
+home = Path.home()
+if (home != Path("/home/demo") or socket.gethostname() != 'scopefs-demo'
+        or os.getuid()==0 or not __debug__):
+    raise SystemExit('Nur im Demo-Gast ausführen')
+os.chdir(home/'scopefs')
+os.umask(0o077)
+
+
+def call(method, **params):
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(45)
+        s.connect(os.environ['XDG_RUNTIME_DIR']+'/scopefs/control.sock')
+        s.sendall(json.dumps(dict(id='demo',v=1,method=method,params=params)).encode()+b'\n')
+        response=json.loads(s.makefile('rb').readline())
+        if 'error' in response:
+            raise RuntimeError(response['error'])
+        return response['result']
+
+
+assert not call('session.list')
+first=call('profile.get',name='PHP Coding')
+base=Path(first['profile']['source'])
+assert base==home/'Projekte/Demo' and not base.is_symlink()
+assert (base/'src/Allowed.php').read_text()=='<?php echo "Hallo";\n'
+folder=home/'Projekte/Example'
+folder.mkdir()
+sp.run(['scripts/fixture',folder],check=True)
+(folder/'.gitea').mkdir()
+(folder/'.gitea/deploy.yaml').write_text('demo: true\n')
+(folder/'.gitea/README.md').write_text('# Automatisierung\n')
+(folder/'debug.log').write_text('Synthetic log\n')
+template=json.loads(Path('tests/demo-profile.json').read_text())
+template['exclude']+=['.gitea/deploy.yaml','*.log']
+template['rules'].append(dict(path='/.gitea',scope='subtree',visible='allow',read='allow'))
+second=call('profile.save',profile=dict(template,name='Example',mode='read_only',source=str(folder)))
+if first['profile']['mode']!='read_only':
+    first=call('profile.save',profile_id=first['id'],expected_revision=first['revision'],
+               profile=dict(first['profile'],mode='read_only'))
+for volume in [second,first]:
+    details=call('session.mount',profile_id=volume['id'],expected_revision=volume['revision'],samba=True)
+    print(volume['profile']['name'],details['samba']['url'])

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=ScopeFS
+Comment=Manage project access for agents
+Comment[de]=Projektzugriff für Agenten verwalten
+Icon=scopefs
+Exec=scopefs
+Categories=Utility;FileTools;
+Terminal=false
+Actions=StopShares;
+
+[Desktop Action StopShares]
+Name=Stop all shares
+Name[de]=Alle Freigaben deaktivieren
+Exec=scopefsctl revoke-shares

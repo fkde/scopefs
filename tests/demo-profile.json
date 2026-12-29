@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "PHP Coding",
+  "source": "/tmp/scopefs-demo/project",
+  "mode": "direct",
+  "exclude": ["**/.env*", "**/.git", "**/.ssh", "**/*.pem", "**/*.key", "**/id_rsa", "**/*.p12", "**/.npmrc"],
+  "rules": [
+    {"path": "/", "scope": "self", "visible": "allow", "read": "allow"},
+    {"path": "/src", "scope": "subtree", "visible": "allow", "read": "allow", "write": "allow", "create": "allow", "delete": "allow"},
+    {"path": "/src/Protected.php", "scope": "self", "write": "deny", "create": "deny", "delete": "deny"},
+    {"path": "/tests", "scope": "subtree", "visible": "allow", "read": "allow", "write": "allow", "create": "allow", "delete": "allow"},
+    {"path": "/config", "scope": "subtree", "visible": "allow", "read": "allow"},
+    {"path": "/composer.json", "scope": "self", "visible": "allow", "read": "allow"},
+    {"path": "/README.md", "scope": "self", "visible": "allow", "read": "allow", "write": "allow"}
+  ]
+}

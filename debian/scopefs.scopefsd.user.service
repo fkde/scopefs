@@ -1,0 +1,18 @@
+[Unit]
+StartLimitIntervalSec=60
+StartLimitBurst=3
+Description=ScopeFS – private Projektansichten
+Documentation=file:/usr/share/doc/scopefs/README.md.gz
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/scopefsd
+UMask=0077
+Restart=on-failure
+RestartMode=direct
+RestartSec=5s
+KillMode=mixed
+TimeoutStopSec=30s
+
+[Install]
+WantedBy=default.target

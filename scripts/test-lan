@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Explicitly invoked only on a disposable VM with the package and SMB image.
+set -euo pipefail
+test "${SCOPEFS_TEST_VM:-}" = 1
+test "$EUID" != 0
+systemd-detect-virt --vm --quiet
+cd "$(dirname "$0")/.."
+test ! -e /etc/scopefs/mac-demo
+test "$(scopefsctl profile list --json)" = '[]'
+test "$(scopefsctl status --json)" = '[]'
+systemctl --user is-active --quiet scopefs-platform.service
+podman image exists localhost/scopefs-samba:1
+python3 -c 'import zeroconf, ifaddr'
+test ! -e /sys/class/net/testlan
+test ! -e /sys/class/net/peer
+test -z "$(ip -4 route show match 192.168.77.1 | grep -v '^default ' || true)"
+test -z "$(ip -4 route show match 192.168.78.2 | grep -v '^default ' || true)"
+ns="scopefs-test-$$"
+export SCOPEFS_TEST_LAN=1
+sudo ip netns add "$ns"
+trap 'sudo ip netns del "$ns"' EXIT
+sudo ip link add testlan type veth peer name peer
+trap 'sudo ip link del testlan 2>/dev/null || true; sudo ip netns del "$ns"' EXIT
+sudo ip link set peer netns "$ns"
+sudo ip addr add 192.168.77.1/24 dev testlan
+sudo ip link set testlan up
+sudo ip route add 192.168.78.2/32 dev testlan
+sudo ip -n "$ns" link set lo up
+sudo ip -n "$ns" addr add 192.168.77.2/24 dev peer
+sudo ip -n "$ns" addr add 192.168.78.2/32 dev peer
+sudo ip -n "$ns" link set peer up
+python3 -Bu tests/lan.py start
+sudo ip netns exec "$ns" runuser -u "$(id -un)" -- env \
+    XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" SCOPEFS_TEST_VM=1 SCOPEFS_TEST_LAN=1 \
+    python3 -Bu tests/lan.py client
+python3 -Bu tests/lan.py stop
+QT_QPA_PLATFORM=offscreen build/desktop-test multiple

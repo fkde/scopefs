@@ -1,0 +1,30 @@
+#!/bin/bash
+# macOS, QEMU, private local test guest
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+mkdir -p .vm/seed
+cd .vm
+test ! -e desktop.qcow2
+base=https://cloud-images.ubuntu.com/releases/noble/release
+image=ubuntu-24.04-server-cloudimg-amd64.img
+curl -fLSs "$base/SHA256SUMS" -o SHA256SUMS
+curl -fLSs "$base/$image" -o "$image"
+grep 'server-cloudimg-amd64.img$' SHA256SUMS | shasum -a 256 -c -
+ssh-keygen -q -t ed25519 -N '' -f key
+cat >seed/user-data <<EOF
+#cloud-config
+hostname: scopefs-demo
+users:
+  - name: demo
+    shell: /bin/bash
+    groups: [sudo]
+    sudo: ["ALL=(ALL) NOPASSWD:ALL"]
+    lock_passwd: true
+    ssh_authorized_keys:
+      - $(cat key.pub)
+ssh_pwauth: false
+disable_root: true
+EOF
+echo 'instance-id: scopefs-01' >seed/meta-data
+hdiutil makehybrid -o seed.iso seed -iso -joliet -default-volume-name cidata

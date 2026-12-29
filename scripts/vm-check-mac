@@ -1,0 +1,85 @@
+#!/bin/bash
+# Only for the disposable two-project VM created by scripts/vm-volumes.
+set -euo pipefail
+test "$(uname -s)" = Darwin
+cd "$(dirname "$0")/.."
+test -f .vm/known_hosts
+test -f .vm/shares
+test -S .vm/monitor
+umask 077
+here=$(mktemp -d "$PWD/.vm/client.XXXXXXXX")
+trap 'if mount | grep -Fq " on $here ("; then /sbin/umount "$here"; fi; rmdir "$here"' EXIT
+host=$(scripts/vm-ip)
+export here host
+scripts/vm-mount-overview "$here"
+test -r "$here/PHP Coding/composer.json"
+test -r "$here/Example/composer.json"
+grep -qxF '{}' "$here/Example/composer.json"
+grep -qxF '{}' "$here/PHP Coding/composer.json"
+test -r "$here/Example/.gitea/README.md"
+test ! -e "$here/Example/.gitea/deploy.yaml"
+test ! -e "$here/Example/.env"
+test ! -e "$here/Example/debug.log"
+details=$(smbutil statshares -m "$here")
+for field in 'SMB_VERSION[[:space:]]+SMB_3' 'ENCRYPTION_REQUIRED[[:space:]]+TRUE' 'SIGNING_ON[[:space:]]+TRUE'; do
+  grep -E "$field" <<< "$details"
+done
+echo 'macOS · ScopeFS/Volumes · both projects readable and exclusions enforced'
+/sbin/umount "$here"
+
+# Use the same single-server address and scoped accounts as the GUI.
+# Only non-secret fields are logged. The password stays in the test process.
+for project in Example PHP%20Coding; do
+  export project
+  /usr/bin/expect <<'ENDPROJECT'
+set timeout 30
+log_user 0
+spawn -noecho scripts/vm-ssh [format {cd ~/scopefs/tests && SCOPEFS_TEST_VM=1 python3 -c '
+from volumes import call
+from pathlib import Path
+import socket, json, os
+from urllib.parse import unquote
+assert socket.gethostname() == "scopefs-demo"
+name="%s"
+key=call("profile.get", name=unquote(name))["id"]
+info=json.loads((Path(os.environ["XDG_RUNTIME_DIR"])/"scopefs/platform.json").read_text())
+assert info["links"][key]=="smb://127.0.0.1/"+name
+access=call("share.credentials", profile_id=key)
+assert info["projects"][key]==access["user"] and access["locked"]
+print(info["projects"][key],access["password"])'} $env(project)]
+# Preserve UTF-8 bytes when forwarding the password to mount_smbfs.
+fconfigure $spawn_id -encoding binary -translation binary
+expect {
+  -re {([a-z][a-z0-9_-]{0,30}) ([^\r\n]+)\r?\n} {set user $expect_out(1,string);set pass $expect_out(2,string)}
+  eof {puts "Demo account unavailable";exit 1}
+  timeout {exit 2}
+}
+expect eof
+if {[lindex [wait] 3] != 0} {exit 1}
+puts "macOS · smb://$env(host)/$env(project)"
+spawn -noecho /sbin/mount_smbfs -o nobrowse,ro,nosuid,nodev,noexec,soft,forcenewsession //$user@$env(host)/$env(project) $env(here)
+expect {
+  -glob "*assword for $env(host):*" {
+    after 500
+    fconfigure $spawn_id -encoding binary -translation binary
+    puts -nonewline $spawn_id "$pass\r"
+    flush $spawn_id
+  }
+  eof {exit [lindex [wait] 3]}
+  timeout {puts "No prompt";exit 3}
+}
+expect {
+  -re {mount_smbfs: [^\r\n]+} {puts $expect_out(0,string);exp_continue}
+  timeout {exit 4}
+  eof {exit [lindex [wait] 3]}
+}
+ENDPROJECT
+  grep -qxF '{}' "$here/composer.json"
+  test ! -e "$here/.env"
+  test ! -e "$here/.gitea/deploy.yaml"
+  test ! -e "$here/debug.log"
+  test ! -e "$here/Volumes"
+  smbutil statshares -m "$here" |grep -E 'SMB_VERSION[[:space:]]+SMB_3'
+  /sbin/umount "$here"
+  echo "Project login and filtered read OK"
+done

@@ -1,0 +1,52 @@
+.TH SCOPEFSCTL 1 "2026-12-21" "ScopeFS 0.1.0"
+.SH NAME
+scopefsctl \- administer ScopeFS profiles and sessions
+.SH SYNOPSIS
+.B scopefsctl
+.I command
+.RB [ \-\-json ]
+.SH COMMANDS
+.TP
+.B doctor [DIRECTORY]
+Show service capabilities. Optionally check a project directory with the
+same source checks used when saving a profile. No profile or mount is created.
+.TP
+.B profile list
+List saved profiles.
+.TP
+.B profile import FILE
+Import a JSON profile with a unique name. No session is created.
+.TP
+.B profile export NAME
+Print profile JSON including the local source directory.
+.TP
+.B profile delete NAME
+Remove the profile and audit events, preserving the source.
+.TP
+.B explain NAME PATH \-\-operation RIGHT
+Explain visible, read, write, create or delete on a virtual path.
+.TP
+.B mount NAME [\-\-confirm\-direct] [\-\-print\-path]
+Mount a profile. Direct mode requires explicit confirmation.
+.TP
+.B status
+Show sessions, including revoked mounts that are still busy.
+.TP
+.B revoke NAME
+Block further access and attempt to unmount.
+.TP
+.B revoke\-shares
+Deactivate all active SMB shares for this account, even if the desktop
+application is closed. Local-only mounts are left running.
+.TP
+.B cleanup NAME
+Retry cleanup after closing handles and stopping containers.
+.TP
+.B audit NAME [\-\-limit N | \-\-clear]
+Display or clear local events.
+.SH EXIT STATUS
+0 success, 1 failure, 2 invalid input, 3 policy denial, 4 service
+unavailable, 5 conflict or busy.
+.SH SEE ALSO
+.BR scopefs (1),
+.BR scopefsd (1)

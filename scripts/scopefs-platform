@@ -1,0 +1,266 @@
+#!/usr/bin/python3 -I
+"""Shared SMB front end. Runs as the desktop user, never modifies host Samba."""
+import argparse
+import fcntl
+import importlib.util
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import socket
+import subprocess as sp
+import sys
+import time
+import unicodedata
+from urllib.parse import quote, unquote
+
+parser = argparse.ArgumentParser(description='ScopeFS · Freigegebene Volumes gemeinsam anbieten')
+parser.add_argument('--bind', default='127.0.0.1', help='Lokale IPv4-Adresse dieses Linux-Rechners')
+parser.add_argument('--port', type=int, default=445)
+parser.add_argument('--announce',action='store_true',help='Dienst über Avahi als ScopeFS ankündigen')
+parser.add_argument('--owner-password',action='store_true',help='Kennwort für die Gesamtansicht am Terminal ausgeben')
+parser.add_argument('--owner-login',action='store_true',help='Name und Kennwort der Gesamtansicht am Terminal ausgeben')
+args = parser.parse_args()
+address = ipaddress.IPv4Address(args.bind)
+allowed = ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','127.0.0.1/32')
+if not any(address in ipaddress.ip_network(net) for net in allowed):
+    parser.error('Eine konkrete private LAN-Adresse oder 127.0.0.1 angeben.')
+if (args.port != 445 and not 1024 <= args.port <= 65535) or 24450 <= args.port <= 24481:
+    parser.error('Ungültiger oder bereits für Einzelvolumes reservierter Port')
+if args.port == 445 and not address.is_loopback:
+    parser.error('Für manuelles --bind einen unprivilegierten --port angeben.')
+backend = 1445 if args.port == 445 else args.port
+url = f'smb://{address}' + ('' if args.port == 445 else f':{args.port}')
+if args.announce and address.is_loopback:
+    parser.error('Die Ankündigung benötigt eine LAN-Adresse.')
+if os.geteuid()==0:
+    parser.error('Als normaler Benutzer starten.')
+os.umask(0o077)
+runtime = Path(os.environ['XDG_RUNTIME_DIR'])/'scopefs'
+endpoint = runtime/'platform.json'
+
+
+def request(method,**kw):
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(20)
+        s.connect(str(runtime/'control.sock'))
+        s.sendall(json.dumps(dict(id='platform',v=1,method=method,params=kw)).encode()+b'\n')
+        response=json.loads(s.makefile('rb').readline(1048576))
+        if 'error' in response:
+            raise OSError('Volume geändert')
+        return response['result']
+
+
+if args.owner_password or args.owner_login:
+    if not sys.stdout.isatty():
+        parser.error('Ausgabe nur an einem Terminal erlaubt.')
+    access=request('share.credentials',profile_id='')
+    if args.owner_login:
+        print(access['user'])
+    print(access['password'])
+    sys.exit(0)
+if sp.check_output(['podman','info','--format','{{.Host.Security.Rootless}}'],text=True).strip()!='true':
+    parser.error('Rootless Podman erforderlich')
+helper = Path(__file__).resolve().parent.parent/'share/scopefs/samba/platform.py'
+if not helper.is_file():
+    helper = Path(__file__).resolve().parent.parent/'samba/platform.py'
+if not helper.is_file():
+    parser.error('Samba-Startdatei fehlt.')
+lock = (runtime/'platform.lock').open('a')
+try:
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    parser.error('Der ScopeFS-Server läuft bereits.')
+endpoint.unlink(missing_ok=True)
+
+
+def load_helper(name):
+    spec = importlib.util.spec_from_file_location('scopefs_' + name, helper.with_name(name + '.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+containers = load_helper('containers')
+
+
+def current():
+    sessions=[]
+    while True:
+        page=request('session.list',offset=len(sessions))
+        sessions.extend(page)
+        if len(page)<200:
+            break
+    return sorted((s['profile_id'],s['session_id'],s['mode'],s['samba']['account_number']) for s in sessions
+                  if s['status']=='active' and s.get('samba',{}).get('state') in ('ready','mounted'))
+
+
+def configure(rows, assigned):
+    # Retain all live names, including a collision resolved during a prior batch.
+    assigned = assigned.copy()
+    if not assigned:
+        containers.prepare(helper)
+    owner=request('share.credentials',profile_id='')
+    info={'owner':owner['password'],'owner_user':owner['user'],'volumes':[]}
+    projects={}
+    network='pasta' if Path('/usr/bin/pasta').is_file() else 'slirp4netns'
+    cmd=['podman','run','--rm','--pull=never','-i','--name','scopefs-platform',
+         '--network='+network,'--security-opt=no-new-privileges','--http-proxy=false',
+         '--publish',f'{address}:{backend}:1445','--entrypoint=/usr/bin/python3',
+         '--mount',f'type=bind,src={helper},dst=/platform.py,ro']
+    names={'global','printers','homes','ipc','print','volumes'}
+    names.update(name.casefold() for name in assigned.values())
+    links={}
+    directory = runtime/'exports'
+    if any(c in str(directory) for c in ',"\n\r'):
+        raise OSError('Ungültiger Laufzeitpfad')
+    cmd+=['--mount',f'type=bind,src={directory},dst=/exports/.views,bind-propagation=rslave']
+    for key,sid,mode,number in rows:
+        if not re.fullmatch('[a-f0-9]{32}',sid):
+            raise OSError('Ungültige Sitzungs-ID')
+        path=directory/sid
+        if not path.is_mount() or any(c in str(path) for c in ',"\n\r'):
+            raise OSError('Mount fehlt')
+        volume=request('profile.get', profile_id=key)['profile']
+        raw=unicodedata.normalize('NFKC',volume['name'])
+        name=re.sub(r'[^\w .-]','_',raw).strip(' .-')[:36].rstrip(' .')
+        if sid in assigned:
+            name=assigned[sid]
+        elif not name or name.casefold() in names or len(name.encode())>64:
+            name='Volume-'+str(number)
+            while name.casefold() in names:
+                name+='_'
+        assigned[sid]=name
+        names.add(name.casefold())
+        access=request('share.credentials',profile_id=key)
+        if access['account_number']!=number or not access['locked']:
+            raise OSError('Volume geändert')
+        projects[key]=user=access['user']
+        writable=mode=='direct'
+        info['volumes'].append(dict(name=name,session=sid,user=user,password=access['password'],write=writable))
+        links[key]=url+'/'+quote(name)
+    if current()!=rows:
+        raise OSError('Sitzung geändert')
+    if lan:
+        lan.prepare({key:sid for key,sid,_,_ in rows})
+    payload=json.dumps(info).encode()
+    if process:
+        sp.run(['podman','exec','-i','scopefs-platform','/usr/bin/python3','/platform.py','--add'],
+               input=payload,check=True,timeout=60)
+        proc=process
+    else:
+        proc=sp.Popen(cmd+['localhost/scopefs-samba:1','/platform.py'],stdin=sp.PIPE)
+        proc.stdin.write(payload)
+        proc.stdin.close()
+    return proc,links,projects,owner['user'],assigned
+
+
+def server_ready():
+    # The initial helper writes smb.conf and creates the accounts before
+    # exec'ing smbd. Port forwarding alone can be ready much earlier.
+    server = sp.run(['podman', 'exec', 'scopefs-platform', 'cat', '/proc/1/comm'],
+                    capture_output=True, text=True, timeout=30)
+    if server.returncode or server.stdout.strip() != 'smbd':
+        return False
+    with socket.socket() as test:
+        test.settimeout(1)
+        return test.connect_ex((str(address),backend)) == 0
+
+
+def publish(rows,links,projects,owner):
+    if not server_ready():
+        return False
+    # Verify an encrypted tree connection, not just the published TCP socket.
+    # PASSWD_FD keeps secrets out of argv and out of the endpoint document.
+    for key, user in [('',owner), *projects.items()]:
+        access=request('share.credentials',profile_id=key)
+        if not access['locked'] or access['user']!=user:
+            return False
+        share=unquote(links[key].rsplit('/',1)[1]) if key else 'Volumes'
+        auth=sp.run(['podman','exec','-i','--env','PASSWD_FD=0','scopefs-platform',
+                     'smbclient','-p','1445','--client-protection=encrypt','-U',user,
+                     '//127.0.0.1/'+share,'-c','quit'],input=(access['password']+'\n').encode(),
+                    stdout=sp.DEVNULL,stderr=sp.DEVNULL,timeout=12)
+        if auth.returncode:
+            return False
+    if current()!=rows:
+        return False
+    temp = endpoint.with_suffix('.tmp')
+    temp.write_text(json.dumps({'url':url+'/Volumes','links':links,
+                                'sessions':{key:sid for key,sid,_,_ in rows},
+                                'projects':projects,'owner':owner}))
+    temp.replace(endpoint)
+    return True
+
+
+def stop(*unused):
+    global running
+    running=False
+
+
+running=True
+signal.signal(signal.SIGTERM,stop)
+signal.signal(signal.SIGINT,stop)
+process=announce=lan=None
+previous=[]
+assigned={}
+dirty=False
+try:
+    if args.port == 445:
+        lan = load_helper('network').Network(runtime, backend, Path('/etc/scopefs/mac-demo').is_file())
+        lan.start()
+    while running:
+        try:
+            rows=current()
+        except (OSError,ValueError):
+            rows=[]
+        # Never destroy the server for a strict extension. On revocation,
+        # replacement or loss of the server discard the old credentials.
+        if process and (process.poll() is not None or not set(previous).issubset(rows)):
+            endpoint.unlink(missing_ok=True)
+            if lan:
+                lan.prepare({})
+            if announce:
+                announce.terminate()
+                announce.wait()
+                announce=None
+            if process.poll() is None:
+                sp.run(['podman','stop','-t','1','scopefs-platform'],timeout=60,stdout=sp.DEVNULL)
+                process.wait(timeout=45)
+            process=None
+            previous=[]
+            assigned={}
+        if rows and running and rows!=previous:
+            try:
+                # Another switch can invalidate the first snapshot before
+                # publish() ever writes an endpoint. Extend once smbd is up.
+                if not process or server_ready():
+                    process,links,projects,owner,assigned=configure(rows,assigned)
+                    previous=rows
+                    dirty=True
+            except (OSError,sp.SubprocessError) as error:
+                print('Freigabe aufgeschoben:',error,file=sys.stderr)
+                time.sleep(2)
+        if process and process.poll() is None and rows==previous:
+            if dirty or not endpoint.exists():
+                try:
+                    dirty = not publish(previous,links,projects,owner)
+                except (OSError,sp.SubprocessError):
+                    dirty = True
+            elif time.time()-endpoint.stat().st_mtime >= 2:
+                endpoint.touch(exist_ok=True)
+            if args.announce and endpoint.exists() and (not announce or announce.poll() is not None):
+                announce=sp.Popen(['avahi-publish-service','ScopeFS','_smb._tcp',str(args.port)])
+        time.sleep(4 if rows and process is None else 1)
+finally:
+    endpoint.unlink(missing_ok=True)
+    if lan:
+        lan.close()
+    if announce:
+        announce.terminate()
+        announce.wait()
+    if process and process.poll() is None:
+        sp.run(['podman','stop','-t','1','scopefs-platform'],timeout=60,stdout=sp.DEVNULL)
+        process.wait(timeout=45)

@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Forward active demo SMB ports over the authenticated local QEMU SSH link."""
+import json
+from pathlib import Path
+import signal
+import subprocess as sp
+import time
+
+root = Path(__file__).resolve().parent.parent
+private = root / '.vm'
+connections = {}
+session = None
+
+
+def stop(*args):
+    raise SystemExit
+
+
+def shutdown(proc):
+    if proc.poll() is None:
+        proc.terminate()
+        proc.wait(timeout=8)
+
+
+def reconcile(ports):
+    for port in list(connections):
+        proc = connections[port]
+        if port not in ports or proc.poll() is not None:
+            shutdown(proc)
+            del connections[port]
+    for port in ports - connections.keys():
+        if type(port) is not int or not (port == 1445 or 24450 <= port <= 24481):
+            continue
+        endpoint = f"127.0.0.1:{port}"
+        connections[port] = sp.Popen([
+            'ssh','-N','-T','-F','/dev/null','-p','22491','-i',private/'key',
+            '-o','IdentitiesOnly=yes','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes',
+            '-o',f"UserKnownHostsFile={private/'known_hosts'}",'-o','ExitOnForwardFailure=yes',
+            '-o','ServerAliveInterval=10','-L',f"{endpoint}:{endpoint}",'demo@127.0.0.1'
+        ],stdin=sp.DEVNULL)
+
+
+if __name__ == '__main__':
+    signal.signal(signal.SIGTERM,stop)
+    try:
+        # Only the public session status leaves the guest. The owner reads
+        # individual passwords in the volume's connection dialog.
+        for attempt in range(40):
+            session = sp.Popen([root/'scripts/vm-ssh',
+                'while :; do '
+                'if test -s "$XDG_RUNTIME_DIR/scopefs/platform.json"; then echo platform; fi; '
+                'scopefsctl status --json 2>/dev/null || echo "[]"; sleep 4; done'],
+                stdout=sp.PIPE,text=True,stdin=sp.DEVNULL)
+            seen = False
+            platform = False
+            for line in session.stdout:
+                seen = True
+                if line.strip() == 'platform':
+                    platform = True
+                    continue
+                rows = json.loads(line)
+                ports = {s['samba']['port'] for s in rows if s.get('status')=='active'
+                         and s.get('samba',{}).get('state')=='ready'}
+                if platform and any(s.get('status')=='active' and s.get('samba',{}).get('state') in ('ready','mounted') for s in rows):
+                    ports.add(1445)
+                reconcile(ports)
+                platform = False
+            if seen or not (private/'monitor').exists():
+                break
+            time.sleep(3)
+    finally:
+        reconcile(set())
+        if session:
+            shutdown(session)

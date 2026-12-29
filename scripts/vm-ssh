@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+vm="$(cd "$(dirname "$0")/../.vm" && pwd)"
+exec ssh -F /dev/null -i "$vm/key" -o UserKnownHostsFile="$vm/known_hosts" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=6 -p 22491 demo@127.0.0.1 "$@"

@@ -1,0 +1,11 @@
+# Interactive shell in the disposable demo VM.
+. "$HOME/.bashrc"
+export PATH="$HOME/.local/bin:$PATH"
+cd "$HOME/Projekte/Demo"
+printf '\n  ScopeFS  |  Demo-Terminal  |  Ubuntu 24.04\n\n'
+printf '  1. Links in ScopeFS Example oder PHP Coding wählen.\n'
+printf '  2. Hier scopefs-agent Example eingeben. Die Shell läuft dann in /workspace.\n'
+printf '  3. ls -A und cat .env ausprobieren. Mit exit zur VM zurückkehren.\n'
+printf '  4. In der VM den Zugriff mit folgendem Befehl entziehen.\n\n'
+printf '     scopefsctl revoke Example\n\n'
+printf '  Dieses Terminal läuft in der VM. Hier ist die Quelle vollständig sichtbar.\n\n'

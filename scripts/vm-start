@@ -1,0 +1,33 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/../.vm"
+image=ubuntu-24.04-server-cloudimg-amd64.img
+if [[ ! -e desktop.qcow2 ]]; then
+  grep 'server-cloudimg-amd64.img$' SHA256SUMS | shasum -a 256 -c -
+  qemu-img create -f qcow2 -F qcow2 -b "$image" desktop.qcow2 22G
+fi
+restrict=off
+if [[ -f offline ]]; then restrict=on; fi
+case "${1:-full}" in
+  full) display=cocoa,zoom-to-fit=on,full-screen=on ;;
+  window|cocoa) display=cocoa,zoom-to-fit=on ;;
+  none) display=none ;;
+  *) echo "Aufruf: scripts/vm-start [full|window|none]" >&2; exit 2 ;;
+esac
+# Per-VM opt-in. exec below preserves this PID for the lifetime of QEMU.
+if [[ "$display" != none && -f clipboard-autostart && -f known_hosts ]]; then
+  ../macos/VM-Zwischenablage.command --vm-pid "$$" </dev/null >/dev/null 2>&1 &
+fi
+# User-mode QEMU has no multicast route to macOS. Forward only to the
+# guest's SMB listener, on Mac loopback. No SSH or mount helper is involved.
+smb=
+if [[ -f shares && -f offline ]]; then
+  smb=,hostfwd=tcp:127.0.0.1:1445-:445
+  if [[ -f orb && -f known_hosts ]]; then
+    ../scripts/vm-orb "$$" </dev/null >orb.log 2>&1 &
+  fi
+fi
+exec qemu-system-x86_64 -name ScopeFS -machine q35 -accel tcg,thread=multi -cpu max -smp 4 -m 4096 \
+ -drive file=desktop.qcow2,if=virtio,format=qcow2,discard=unmap -cdrom seed.iso \
+ -nic user,restrict=$restrict,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:22491-:22"$smb" -device virtio-rng-pci \
+ -device qemu-xhci -device usb-tablet -vga virtio -display "$display" -serial file:console.log -monitor unix:monitor,server=on,wait=off

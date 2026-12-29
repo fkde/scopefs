@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+export CARGO_NET_OFFLINE=true
+export DEB_BUILD_MAINT_OPTIONS=hardening=+all
+%:
+	dh $@
+override_dh_auto_configure:
+override_dh_auto_clean:
+	cmake -E remove_directory build
+override_dh_auto_build:
+	$(MAKE) build
+override_dh_auto_test:
+	$(MAKE) test
+override_dh_auto_install:
+	$(MAKE) install DESTDIR=$(CURDIR)/debian/tmp
+override_dh_installsystemduser:
+	dh_installsystemduser --no-enable --name=scopefsd

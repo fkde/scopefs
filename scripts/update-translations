@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Refresh the Qt Linguist catalogs. German is the source language.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tool=${LUPDATE:-/usr/lib/qt6/bin/lupdate}
+sources=(desktop/*.h)
+for file in desktop/*.cpp; do
+    if [[ "$file" != desktop/tests.cpp ]]; then sources+=("$file"); fi
+done
+options=(-locations none -no-obsolete -source-language de)
+"$tool" "${sources[@]}" "${options[@]}" -target-language de -pluralonly -ts i18n/scopefs_de.ts
+"$tool" "${sources[@]}" "${options[@]}" -target-language en -ts i18n/scopefs_en.ts

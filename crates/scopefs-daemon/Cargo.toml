@@ -1,0 +1,22 @@
+[package]
+name = "scopefs-daemon"
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "scopefsd"
+path = "src/main.rs"
+
+[dependencies]
+scopefs-core = { path = "../scopefs-core" }
+scopefs-ipc = { path = "../scopefs-ipc" }
+scopefs-storage = { path = "../scopefs-storage" }
+scopefs-fuse = { path = "../scopefs-fuse" }
+scopefs-policy = { path = "../scopefs-policy" }
+libc.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

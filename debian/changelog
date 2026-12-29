@@ -1,0 +1,16 @@
+scopefs (0.1.0-34) noble; urgency=medium
+
+  * First preview of filtered FUSE project views, a German and English
+    desktop, CLI and encrypted SMB 3 sharing. Start locally by default.
+  * Fit full and minimal views to their contents. Keep file counts
+    readable at compact widths.
+  * Cache immutable permissions per node, count handles and reuse read
+    buffers while rechecking the backing object on every operation.
+  * Limit directory listings to 64 MiB per view and 128 MiB overall.
+    Bound LAN clients to 64 total and 16 per IP and detect lost peers.
+  * Match exclusions without regard to case while preserving exact path
+    grants. Protect id_rsa, *.p12 and .npmrc on creation and import.
+  * License ScopeFS under MIT. Build Samba locally with rootless Podman
+    on both distributions and keep test profiles out of binary packages.
+
+ -- ScopeFS Project <108589656+fkde@users.noreply.github.com>  Tue, 29 Dec 2026 12:37:00 +0100

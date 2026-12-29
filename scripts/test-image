@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+root=$(mktemp -d)
+trap 'rm -rf -- "$root"' EXIT
+mkdir -p "$root"/{bin,tmp,workspace,etc,home}
+cp /usr/bin/busybox "$root/bin"
+cp "${1:-build/hold}" "$root/bin/hold"
+for x in sh cat ls grep id mv rm mkdir rmdir dd touch ln test stat chmod truncate head tail wc; do ln -s busybox "$root/bin/$x"; done
+chmod 755 "$root/bin/busybox" "$root" "$root/bin" "$root/workspace" "$root/bin/hold"
+tar --owner=0 --group=0 -C "$root" -cf - . | podman import - localhost/scopefs-test:1

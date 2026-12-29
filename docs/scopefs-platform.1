@@ -1,0 +1,36 @@
+.TH SCOPEFS-PLATFORM 1 "2026-12-21" "ScopeFS 0.1.0"
+.SH NAME
+scopefs-platform \- group active SMB volumes for authenticated clients
+.SH SYNOPSIS
+.B scopefs-platform
+.RI [ "\-\-bind address" ]
+.RI [ "\-\-port port" ]
+.RI [ "\-\-announce" ]
+.br
+.B scopefs-platform \-\-owner-password
+.br
+.B scopefs-platform \-\-owner-login
+.SH DESCRIPTION
+Run as the ScopeFS desktop user with the local rootless Podman image
+localhost/scopefs-samba:1. The default listener is 127.0.0.1 on port 445.
+The owner-only, read-only overview is available at smb://127.0.0.1/Volumes.
+The desktop share action also publishes the same names and accounts on
+the first suitable private IPv4 interface and announces ScopeFS at scopefs.local via mDNS.
+The listener is restricted to that subnet and the exact set of desktop
+sessions. A restored or CLI-only session does not start the LAN listener.
+Manual --bind listeners require an explicit unprivileged --port and are independent of this session selection. The manual announce
+option publishes ScopeFS via avahi-publish-service.
+Additional shares are loaded without stopping the server. Revoking or replacing
+sessions resets the combined server and disconnects clients. The individual local servers remain independent.
+.SH SECURITY
+Enter the account name and password separately when the client prompts for credentials.
+The owner login can access every active SMB volume within its policy.
+Use a volume-specific login for each isolated agent. The default login is volPORT.
+Change inactive accounts under Settings, Zugangsdaten. The owner login
+can be changed when all SMB shares are inactive.
+The owner password is available under Settings, Zugangsdaten, Alle Volumes, and via the terminal option.
+The owner-login option also prints the username. Both options require a terminal and a running scopefsd.
+Never expose these ports to the Internet.
+.SH SEE ALSO
+.BR scopefs (1),
+.BR scopefsd (1)

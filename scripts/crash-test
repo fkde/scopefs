@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""F07, only on the dedicated disposable VM."""
+import errno, os, subprocess as sp, tempfile, time, json
+from pathlib import Path
+if not __debug__: raise RuntimeError('Assertions required')
+assert os.environ.get("SCOPEFS_TEST_VM")=="1" and os.getuid()!=0
+def ctl(*a):
+    return sp.check_output(["scopefsctl",*a],text=True).strip()
+def system(*a):
+    sp.run(["systemctl","--user",*a,"scopefsd.service"],check=True)
+assert json.loads(ctl('status'))==[]
+with tempfile.TemporaryDirectory() as d:
+    p=Path(d)/'project'
+    sp.run(['scripts/fixture',p],check=True)
+    file=Path(d)/'crash.json'
+    file.write_text(json.dumps(dict(json.loads(Path("tests/demo-profile.json").read_text()),name='F07',source=str(p),mode='read_only')))
+    ctl('profile','import',file)
+    m=Path(ctl('mount','F07','--print-path'))
+    fd=os.open(m/'composer.json',os.O_RDONLY)
+    pid=int(sp.check_output(['systemctl','--user','show','-p','MainPID','--value','scopefsd.service']))
+    assert pid>1 and Path(f'/proc/{pid}/exe').resolve()==Path('/usr/bin/scopefsd')
+    os.kill(pid,9)
+    time.sleep(.5)
+    for check in [lambda:os.read(fd,1),lambda:(m/'composer.json').read_text()]:
+        try: check()
+        except OSError: continue
+        raise AssertionError("access after crash")
+    assert sp.run(['scopefsctl','doctor']).returncode==4
+    deadline=time.monotonic()+25
+    while True:
+        new=int(sp.check_output(['systemctl','--user','show','-p','MainPID','--value','scopefsd.service']))
+        if new>1 and new!=pid and sp.run(['scopefsctl','doctor'],stdout=sp.DEVNULL).returncode==0:
+            break
+        assert time.monotonic()<deadline, 'service did not recover'
+        time.sleep(.25)
+    assert not (Path(os.environ['XDG_RUNTIME_DIR'])/'scopefs/lan.json').exists()
+    assert json.loads(ctl('status'))==[]
+    try: os.close(fd)
+    except OSError as e: assert e.errno==errno.ENOTCONN
+    if m.name in os.listdir(m.parent):
+        system('restart')
+        time.sleep(1)
+    assert m.name not in os.listdir(m.parent) and json.loads(ctl('status'))==[]
+    ctl('profile','delete','F07')
+    print("F07 OK")

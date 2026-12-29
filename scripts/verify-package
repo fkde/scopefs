@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+package=$(realpath "$1")
+(cd "$(dirname "$package")" && sha256sum -c "$(basename "$package").sha256")
+dpkg-deb --info "$package"
+dpkg-deb --contents "$package"
+root=$(mktemp -d)
+trap 'rm -rf -- "$root"' EXIT
+dpkg-deb -x "$package" "$root"
+for f in usr/bin/{scopefs,scopefsd,scopefsctl} usr/share/icons/hicolor/scalable/apps/scopefs.svg usr/share/applications/scopefs.desktop usr/lib/systemd/user/scopefsd.service; do test -f "$root/$f"; done
+desktop-file-validate "$root/usr/share/applications/scopefs.desktop"
+mkdir -p "$root/usr/lib/systemd/system"
+cp -a /usr/lib/systemd/system/. "$root/usr/lib/systemd/system"
+test -x "$root/usr/bin/scopefs-platform"
+test -x "$root/usr/lib/scopefs/bind445"
+test -f "$root/usr/share/scopefs/samba/platform.py"
+test -f "$root/usr/share/scopefs/samba/Containerfile"
+test ! -e "$root/usr/share/scopefs/samba/image.tar.gz"
+test ! -e "$root/usr/share/doc/scopefs/demo-profile.json"
+grep -q 'MIT License' "$root/usr/share/doc/scopefs/copyright"
+SYSTEMD_UNIT_PATH=/usr/lib/systemd/user:/usr/lib/systemd/system systemd-analyze verify --root="$root" --man=no scopefsd.service scopefs-platform.service
+lintian --allow-root "$package"
+if [[ "${SCOPEFS_TEST_VM:-}" = 1 ]]; then
+  scripts/vm-test "$package"
+else
+  echo 'Installationstest separat in frischer VM mit SCOPEFS_TEST_VM=1 scripts/vm-test PAKET ausführen.'
+fi

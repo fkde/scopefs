@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Prepare the disposable demo guest, without opening a mount.
+set -euo pipefail
+test "$(id -un)" = demo
+test "$HOME" = /home/demo
+test "$(hostname)" = scopefs-demo
+cd "$HOME/scopefs"
+umask 077
+dir="$HOME/Projekte/Demo"
+test ! -e "$dir"
+scripts/fixture "$dir"
+jq --arg root "$dir" '.source=$root' tests/demo-profile.json > "$HOME/demo-profile.json"
+scopefsctl profile import "$HOME/demo-profile.json" >/dev/null
+scopefsctl status --json
+install -Dm755 scripts/scopefs-agent "$HOME/.local/bin/scopefs-agent"
+cat > "$HOME/.config/openbox/autostart" <<'END'
+xsetroot -solid '#254654'
+lxpanel &
+xterm -title "ScopeFS - Demo-Terminal" -fa 'DejaVu Sans Mono' -fs 15 -bg '#102a40' -fg '#e0f3ff' -geometry 88x18+16+34 -e bash --rcfile /home/demo/scopefs/scripts/vm-shell -i &
+sleep 1
+/usr/bin/scopefs --maximized &
+END

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${SCOPEFS_TEST_IMAGE:?Lokales Image fehlt}"
+: "${XDG_RUNTIME_DIR:?Kein privates Laufzeitverzeichnis}"
+deny() { echo 'Keine aktive, sichere ScopeFS-Sitzung für diesen Pfad.' >&2; exit 1; }
+m=${1:-}
+sid=${m##*/}
+[[ $EUID != 0 && $sid =~ ^[0-9a-f]{32}$ && $m == "$XDG_RUNTIME_DIR/scopefs/mounts/$sid" ]] || deny
+[[ $m != *[,\"]* && $m != *$'\n'* && $SCOPEFS_TEST_IMAGE != -* ]] || deny
+shift
+[[ $(podman info --format '{{.Host.Security.Rootless}}') == true ]] || deny
+mountpoint -q -- "$m" || deny
+[[ $(findmnt -rnM "$m" -o FSTYPE,SOURCE) == "fuse.scopefs scopefs" ]] || deny
+opts=,$(findmnt -rnM "$m" -o OPTIONS),
+for required in noexec nosuid nodev "user_id=$EUID"; do
+  [[ $opts == *",$required,"* ]] || deny
+done
+[[ $opts != *,allow_other,* && $opts != *,allow_root,* ]] || deny
+# A revoked but busy mount is still present in the kernel.
+mode=$(scopefsctl status --json | jq -er --arg sid "$sid" --arg m "$m" \
+  '.[] | select(.session_id == $sid and .path == $m and .status == "active") | .mode') || deny
+case "$mode" in
+  read_only) bind=ro ;;
+  direct) bind=rw ;;
+  *) deny ;;
+esac
+[[ $opts == *",$bind,"* ]] || deny
+interactive=(-i)
+if [[ -t 0 && -t 1 ]]; then interactive+=(-t); fi
+exec podman run --rm "${interactive[@]}" --pull=never --network=none --http-proxy=false --read-only \
+  --user=0:0 --cap-drop=ALL --security-opt=no-new-privileges \
+  --mount "type=bind,src=$m,dst=/workspace,$bind" --workdir /workspace "$SCOPEFS_TEST_IMAGE" "$@"

@@ -1,0 +1,57 @@
+#!/bin/bash
+# Optional OrbStack network for the private QEMU VM. No Mac SMB mounts,
+# credentials, root service, LAN port publishing or image downloads.
+set -euo pipefail
+cd "$(dirname "$0")/../.vm"
+pid=$1
+[[ "$pid" =~ ^[1-9][0-9]+$ && -f offline && -f shares && -f known_hosts ]]
+command -v docker >/dev/null
+[[ $(docker context show) = orbstack ]]
+orb() { docker --context orbstack "$@"; }
+orb image inspect python:3.12-slim >/dev/null
+has_vm() {
+  kill -0 "$pid" 2>/dev/null &&
+    [[ $(/usr/sbin/lsof -nP -a -p "$pid" -iTCP@127.0.0.1:1445 -sTCP:LISTEN -t) = "$pid" ]]
+}
+for attempt in {1..15}; do
+  if has_vm; then break; fi
+  sleep 1
+done
+has_vm || exit 1
+net="scopefs-mac-$pid"
+network_id=$(orb network create --label "dev.scopefs.vm=$pid" "$net")
+cid=
+cleanup() {
+  if [[ -n "$cid" ]]; then
+    orb stop --time 2 "$cid" >/dev/null 2>&1 || true
+    if has_vm; then
+      ../scripts/vm-ssh 'test -f /etc/scopefs/mac-demo && unlink "$XDG_RUNTIME_DIR/scopefs/orb-network"' || true
+    fi
+  fi
+  orb network rm "$network_id" >/dev/null || true
+}
+trap cleanup EXIT
+trap 'exit 0' TERM INT
+cid=$(orb run --rm --detach --pull=never --network "$net" --name scopefs \
+  --label "dev.scopefs.vm=$pid" --user 65534:65534 --read-only --cap-drop=ALL \
+  --security-opt=no-new-privileges --pids-limit=24 --memory=64m \
+  --mount "type=bind,src=$(cd ../scripts && pwd)/vm-network.py,dst=/vm-network.py,readonly" \
+  python:3.12-slim python -IBu /vm-network.py)
+# Tell the guest which private IP is reachable through this exact forward.
+for attempt in {1..50}; do
+  has_vm || exit 1
+  if orb logs "$cid" | grep -q '^ScopeFS network ready$' &&
+     host=$(../scripts/vm-ip "$cid") &&
+     printf '%s\n' "$host" | ../scripts/vm-ssh 'test -f /etc/scopefs/mac-demo &&
+       test "$(hostname)" = scopefs-demo && cd "$XDG_RUNTIME_DIR/scopefs" &&
+       umask 077 && file=$(mktemp .ip.XXXXXXXX) && cat > "$file" && mv -f "$file" orb-network'; then
+    echo "smb://$host"
+    break
+  fi
+  if [[ "$attempt" = 50 ]]; then exit 1; fi
+  sleep 2
+done
+# Track this exact VM and immutable container ID. Clean up after either exits.
+orb wait "$cid" >/dev/null &
+watcher=$!
+while kill -0 "$pid" 2>/dev/null && kill -0 "$watcher" 2>/dev/null; do sleep 2; done

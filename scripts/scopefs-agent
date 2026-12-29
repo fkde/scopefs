@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+profile=${1:-PHP Coding}
+key=$(scopefsctl profile list --json | jq -r --arg name "$profile" '.[] | select(.name==$name) | .id')
+m=$(scopefsctl status --json | jq -r --arg id "$key" '.[] | select(.profile_id==$id and .status=="active") | .path')
+if [[ -z "$m" ]]; then echo "Zuerst das Volume $profile freigeben." >&2; exit 1; fi
+export SCOPEFS_TEST_IMAGE=localhost/scopefs-test:1
+echo 'Agent in /workspace. Mit exit zurück zum VM-Terminal.'
+exec "$HOME/scopefs/scripts/agent" "$m" sh -i
