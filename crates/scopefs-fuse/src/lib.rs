@@ -319,11 +319,15 @@ impl View {
         let stamp = Stamp::of(&m);
         if let Some(&i) = self.by_path.get(&p) {
             let n = self.nodes.get_mut(&i).ok_or(errno(ESTALE))?;
-            if stamp != n.stamp {
-                return Err(errno(ESTALE));
+            if stamp == n.stamp {
+                n.refs += 1;
+                return Ok(attr(i, &m));
             }
-            n.refs += 1;
-            return Ok(attr(i, &m));
+            // An editor can atomically replace a file before the kernel forgets
+            // its old node. A fresh lookup gets a fresh ID. Retire the old ID
+            // so existing handles cannot follow the path to the replacement.
+            self.invalidate(&p);
+            self.remember(&p, None);
         }
         let ino = self.alloc();
         self.by_path.insert(p.clone(), ino);
@@ -955,6 +959,30 @@ mod tests {
         assert!(view.file(file, handles[1], &[R]).is_ok());
         view.close(file, handles[1]).unwrap();
         assert!(!view.nodes.contains_key(&file) && view.by_path.len() == 1);
+
+        // A delayed FORGET or RELEASE for the original must not remove the
+        // replacement or let the old handle access its contents.
+        let old = lookup(&mut view, "/file");
+        let held = open(&mut view, old);
+        fs::write(root.join("save"), "new").unwrap();
+        fs::rename(root.join("save"), root.join("file")).unwrap();
+        let fresh = lookup(&mut view, "/file");
+        assert_ne!(old, fresh);
+        assert_eq!(
+            view.file(old, held, &[R]).unwrap_err().raw_os_error(),
+            Some(ESTALE)
+        );
+        view.close(old, held).unwrap();
+        view.prune(old);
+        assert_eq!(lookup(&mut view, "/file"), fresh);
+        let handle = open(&mut view, fresh);
+        let mut bytes = [0; 3];
+        view.file(fresh, handle, &[R])
+            .unwrap()
+            .read_exact_at(&mut bytes, 0)
+            .unwrap();
+        assert_eq!(&bytes, b"new");
+        view.close(fresh, handle).unwrap();
 
         // A deleted file loses its node first. Closing must still work.
         let gone = lookup(&mut view, "/gone");

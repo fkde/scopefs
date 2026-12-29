@@ -130,6 +130,19 @@ pub fn descriptors(binary: &str) {
         fs::read_to_string(view.join("dir0/7.txt")).unwrap(),
         "changed"
     );
+    // Hold a descriptor so the kernel cannot forget the old object before
+    // the next lookup. This covers the editor-save race deterministically.
+    let replaced = view.join("dir0/7.txt");
+    let original = File::open(&replaced).unwrap();
+    fs::write(source.join("dir0/new"), "replacement").unwrap();
+    fs::rename(source.join("dir0/new"), source.join("dir0/7.txt")).unwrap();
+    assert_eq!(fs::read_to_string(&replaced).unwrap(), "replacement");
+    assert_eq!(
+        original.read_at(&mut [0], 0).unwrap_err().raw_os_error(),
+        Some(libc::ESTALE)
+    );
+    drop(original);
+    assert_eq!(fs::read_to_string(&replaced).unwrap(), "replacement");
     println!("Replaced source file is readable OK");
 
     let mut held = Vec::new();

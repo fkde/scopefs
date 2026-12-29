@@ -6,6 +6,8 @@ scopefs (0.1.0-34) noble; urgency=medium
     readable at compact widths.
   * Cache immutable permissions per node, count handles and reuse read
     buffers while rechecking the backing object on every operation.
+  * Give atomically replaced files a fresh FUSE node while keeping old
+    file handles stale. Check row actions after window configuration.
   * Limit directory listings to 64 MiB per view and 128 MiB overall.
     Bound LAN clients to 64 total and 16 per IP and detect lost peers.
   * Match exclusions without regard to case while preserving exact path

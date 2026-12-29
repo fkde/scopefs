@@ -47,16 +47,16 @@ class DesktopTest : public QObject {
     // hit area before sending a click directly to a child button.
     auto ignore = list->findChild<QPushButton *>("edit");
     auto remove = list->findChild<QPushButton *>("deleteVolume");
-    QTRY_VERIFY_WITH_TIMEOUT(
-        ignore->isVisible() && ignore->isEnabled() &&
-            box.contains(ignore->geometry()),
-        1000);
-    if (editable) {
-      QTRY_VERIFY_WITH_TIMEOUT(
-          remove->isVisible() && box.contains(remove->geometry()), 1000);
-    } else {
-      QTRY_VERIFY_WITH_TIMEOUT(!remove->isVisible(), 1000);
-    }
+    // The compositor may finish resizing the window after the pointer move.
+    // Check both buttons against the same current layout in a single frame.
+    auto positioned = [=] {
+      const auto current = list->visualItemRect(list->item(row));
+      return current.isValid() && ignore->isVisible() && ignore->isEnabled() &&
+             current.contains(ignore->geometry()) &&
+             (editable ? remove->isVisible() && current.contains(remove->geometry())
+                       : !remove->isVisible());
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(positioned(), 1000);
   }
   static void capture(QWidget *widget, const QString &name) {
     auto output = qEnvironmentVariable("SCOPEFS_TEST_SCREENSHOTS");
@@ -713,6 +713,7 @@ private slots:
       const auto available = w.screen()->availableGeometry().size() - QSize(40, 60);
       w.resize(QSize(760, 650).boundedTo(available));
       w.show();
+      QVERIFY(QTest::qWaitForWindowExposed(&w));
       auto mode = w.findChild<QComboBox *>("viewMode");
       QVERIFY(!w.findChild<QPushButton *>("switchView"));
       auto list = w.findChild<QListWidget *>("profiles");
@@ -833,6 +834,7 @@ private slots:
     trees = 0;
     Window w;
     w.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&w));
     auto list = w.findChild<QListWidget *>("profiles");
     auto tree = w.findChild<QTreeView *>("tree");
     auto edit = w.findChild<QPushButton *>("edit");
