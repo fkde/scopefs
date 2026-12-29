@@ -16,7 +16,7 @@ optdepends=('gnome-shell-extension-appindicator: ScopeFS status menu in GNOME Sh
             'jq: run the optional example scripts')
 options=('!debug' '!lto')
 source=("scopefs-${pkgver}-${pkgrel}.tar.gz")
-sha256sums=('8b0e6426c1086973a05001c7a8a9bb964bf5f0293fd31861b3ff00f5fd79bfc8')
+sha256sums=('ca84f8b7c76a7830969c1abb66f279dccb6b0d35b2ac780d82321358eef25fb0')
 
 prepare() {
     cd "scopefs-$pkgver-$pkgrel"
@@ -33,7 +33,7 @@ build() {
 
 check() {
     cd "scopefs-$pkgver-$pkgrel"
-    python packaging/arch/test_setup.py
+    python packaging/test_setup.py
     python -B samba/test_network.py
     python -B samba/test_containers.py
     cargo test --release --workspace --frozen
@@ -49,9 +49,8 @@ package() {
     install -Dm644 -t "$pkgdir/usr/share/doc/scopefs" \
         README.md SECURITY.md docs/{manjaro,ipc,security,volumes}.md
 
-    install -Dm755 packaging/arch/setup "$pkgdir/usr/lib/scopefs/setup"
+    test -x "$pkgdir/usr/lib/scopefs/setup"
+    grep -aFq /usr/lib/scopefs/setup "$pkgdir/usr/bin/scopefs"
     local unit="$pkgdir/usr/lib/systemd/user/scopefsd.service"
-    sed -e 's/README.md.gz/manjaro.md/' \
-        -e '/^\[Service\]/a ExecStartPre=/usr/lib/scopefs/setup --image\nTimeoutStartSec=22min' \
-        debian/scopefs.scopefsd.user.service > "$unit"
+    sed 's/README.md.gz/manjaro.md/' debian/scopefs.scopefsd.user.service > "$unit"
 }

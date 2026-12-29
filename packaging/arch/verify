@@ -14,47 +14,7 @@ pacman -Q scopefs
 pacman -Qkk scopefs
 systemd-analyze --user verify scopefsd.service scopefs-platform.service
 
-echo 'First launch with a new user and empty image store'
-scopefs --maximized &
-gui=$!
-trap 'kill "$gui" 2>/dev/null || true' EXIT
-started=0
-for i in {1..1320}; do
-    kill -0 "$gui"
-    if systemctl --user is-active --quiet scopefs-platform.service &&
-        scopefsctl doctor >/dev/null 2>&1; then
-        started=1
-        break
-    fi
-    sleep 1
-done
-test "$started" = 1
-scopefsctl doctor
-getcap /usr/lib/scopefs/bind445 | grep -q cap_net_bind_service=ep
-for unit in scopefsd scopefs-platform; do
-    systemctl --user is-active "$unit.service"
-    systemctl --user is-enabled "$unit.service"
-done
-test "$(scopefsctl profile list --json)" = '[]'
-test "$(scopefsctl status --json)" = '[]'
-test "$(podman info --format '{{.Host.Security.Rootless}}')" = true
-image_id=$(podman image inspect --format '{{.Id}}' localhost/scopefs-samba:1)
-test -n "$image_id"
-test ! -e /usr/share/scopefs/samba/image.tar.gz
-podman run --rm --pull=never --network=none --entrypoint testparm localhost/scopefs-samba:1 -s
-if [ -x ./build/check-gui ]; then
-    ./build/check-gui
-else
-    sleep 3
-fi
-kill -0 "$gui"
-kill "$gui"
-wait "$gui" || true
-trap - EXIT
-echo 'Local Samba build and service activation OK'
-/usr/lib/scopefs/setup
-test "$image_id" = "$(podman image inspect --format '{{.Id}}' localhost/scopefs-samba:1)"
-echo 'Repeated startup OK'
+scripts/test-first-launch --maximized
 project=$(mktemp -d "$HOME/ScopeFS Probe.XXXXXXXX")
 scopefsctl doctor "$project" --json | python3 -c 'import json,sys; assert json.load(sys.stdin)["source_ok"]'
 if scopefsctl doctor "$HOME" >/dev/null 2>&1; then

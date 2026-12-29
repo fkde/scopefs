@@ -5,6 +5,8 @@ Description=ScopeFS – private Projektansichten
 Documentation=file:/usr/share/doc/scopefs/README.md.gz
 
 [Service]
+ExecStartPre=/usr/lib/scopefs/setup --image
+TimeoutStartSec=22min
 Type=exec
 ExecStart=/usr/bin/scopefsd
 UMask=0077

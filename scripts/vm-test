@@ -11,11 +11,7 @@ systemctl --user stop scopefsd.service 2>/dev/null || true
 sudo apt-get -y install "$deb"
 systemctl --user daemon-reload
 systemd-analyze --user verify scopefsd.service scopefs-platform.service
-systemctl --user start scopefsd.service
-sleep 1
-scopefsctl doctor
-test "$(scopefsctl profile list --json)" = '[]'
-test "$(scopefsctl status --json)" = '[]'
+scripts/test-first-launch
 SCOPEFS_VM_FIXTURE=1 scripts/demo
 scripts/crash-test
 python3 -u tests/descriptors.py /usr/bin/scopefsd

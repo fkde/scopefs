@@ -12,7 +12,7 @@ ScopeFS gibt einem **separat isolierten Coding-Agenten** eine gefilterte Ansicht
 
 - **Isolation separat einrichten.** Ein Agent mit Zugriff auf das ursprüngliche Projekt, dein Benutzerkonto oder den Steuer-Socket kann den Filter umgehen. Gib ihm nur die gefilterte Ansicht oder sein eigenes Projektkonto.
 - **Mit einer Kopie beginnen.** Schreibzugriffe ändern die Originaldateien sofort. Ein Widerruf entzieht bereits gelesene Daten nicht. Es gab kein unabhängiges Sicherheitsaudit.
-- **Linux-Desktop vorbereiten.** Du brauchst eine systemd-Benutzersitzung, FUSE 3, einen Kernel mit `openat2` und für SMB rootless Podman mit zugewiesenen Sub-UIDs und Sub-GIDs. Der erste Imagebau braucht Internet. Der lokale TCP-Port 445 muss für den gemeinsamen SMB-Server frei sein.
+- **Erster Start.** Installiere das Paket und öffne ScopeFS im Anwendungsmenü. Die Einrichtung läuft automatisch und braucht einmalig Internet. Der erste Start kann einige Minuten dauern. Dein Projekt bleibt dabei lokal.
 
 ## Download und Prüfung
 
@@ -54,15 +54,8 @@ Bei einer Abweichung die Installation abbrechen. Vor einem Update laufende Arbei
 ### Ubuntu 24.04 LTS
 
 ```bash
-sudo apt install ./scopefs_0.1.0-34_amd64.deb podman uidmap slirp4netns fuse-overlayfs python3-zeroconf python3-ifaddr
-systemctl --user daemon-reload
-podman build --pull=always --no-cache -t localhost/scopefs-samba:1 /usr/share/scopefs/samba
-systemctl --user enable --now scopefsd.service scopefs-platform.service
-scopefsctl doctor
-scopefs
+sudo apt install ./scopefs_0.1.0-34_amd64.deb
 ```
-
-Führe Podman und ScopeFS als angemeldeter Benutzer aus. Für lokale CLI-Ansichten ohne SMB genügt der Dienst `scopefsd.service`.
 
 ### Manjaro
 
@@ -70,7 +63,9 @@ Führe Podman und ScopeFS als angemeldeter Benutzer aus. Für lokale CLI-Ansicht
 sudo pacman -U ./scopefs-0.1.0-34-x86_64.pkg.tar.zst
 ```
 
-Öffne **ScopeFS** im Anwendungsmenü. Die Ersteinrichtung baut Samba im persönlichen Podman-Speicher und aktiviert die Benutzerdienste. [Manjaro-Anleitung und Pacman-Schlüsselbund](docs/manjaro.md).
+Öffne anschließend **ScopeFS** im Anwendungsmenü. Der Paketmanager installiert die Abhängigkeiten. ScopeFS richtet die lokalen Freigaben automatisch unter deinem Benutzerkonto ein und verwendet die Einrichtung beim nächsten Start wieder. Warte beim ersten Start, bis die leere Projektliste erscheint.
+
+[Systemvoraussetzungen und Betrieb](docs/volumes.md#betrieb) · [Manjaro und Pacman-Schlüsselbund](docs/manjaro.md)
 
 ## Erstes Projekt
 

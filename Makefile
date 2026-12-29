@@ -1,28 +1,30 @@
 ifneq ($(wildcard /usr/lib/rust-1.91/bin/cargo),)
 export PATH := /usr/lib/rust-1.91/bin:$(PATH)
 endif
+SCOPEFS_SETUP_SAMBA ?= OFF
 .PHONY: bootstrap build run test test-integration package verify-package clean install stage
 bootstrap:
 	@dpkg-checkbuilddeps
 	cargo fetch --locked
 build:
 	cargo build --release --frozen
-	cmake -S desktop -B build -GNinja -DCMAKE_BUILD_TYPE=Release
+	cmake -S desktop -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DSCOPEFS_SETUP_SAMBA=$(SCOPEFS_SETUP_SAMBA)
 	cmake --build build --parallel 3
 run: build
 	scripts/run-dev
 test:
 	python3 -B samba/test_network.py
 	python3 -B samba/test_containers.py
-	python3 -B packaging/arch/test_setup.py
+	python3 -B packaging/test_setup.py
 	cargo test --frozen --workspace
-	cmake -S desktop -B build -GNinja -DCMAKE_BUILD_TYPE=Release
+	cmake -S desktop -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DSCOPEFS_SETUP_SAMBA=$(SCOPEFS_SETUP_SAMBA)
 	cmake --build build --parallel 3
 	QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 test-integration:
 	scripts/demo
 install:
 	$(CC) $(CPPFLAGS) $(CFLAGS) -O2 -Wall -Wextra -fPIE -pie -Wl,-z,relro,-z,now $(LDFLAGS) -o build/bind445 samba/bind445.c
+	install -Dm755 packaging/setup $(DESTDIR)/usr/lib/scopefs/setup
 	install -Dm755 build/bind445 $(DESTDIR)/usr/lib/scopefs/bind445
 	python3 scripts/licenses.py >build/THIRD-PARTY.txt
 	install -Dm644 build/THIRD-PARTY.txt $(DESTDIR)/usr/share/doc/scopefs/THIRD-PARTY.txt

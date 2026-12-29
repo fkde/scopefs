@@ -48,14 +48,13 @@ Die vollständige Abnahme läuft als gewöhnlicher Benutzer in einer leeren Wegw
 
 ```sh
 scripts/test-image build/hold
-podman build --pull=always --no-cache -t localhost/scopefs-samba:1 samba
 export SCOPEFS_TEST_IMAGE=localhost/scopefs-test:1
 SCOPEFS_TEST_VM=1 scripts/vm-test ./dist/scopefs_0.1.0-34_amd64.deb
 ```
 
 Für den ergänzenden LAN-Test in einer leeren Wegwerf-VM mit dem installierten Paket, laufendem Server, `iproute2` und freiem Testnetz `SCOPEFS_TEST_VM=1 scripts/test-lan` ausführen. Er verwendet ein temporäres veth-Paar und einen eigenen Netzwerk-Namensraum. Der Test prüft Auswahl, Konflikte auf Port 445, mDNS, Kontentrennung und das Schließen bestehender Verbindungen.
 
-Das Skript `scripts/vm-test` prüft den Paketstand, stoppt absichtlich den Dienst, testet einen Absturz und verwendet temporär ein tmpfs für F04. Es benötigt eine leere Profilliste. Für die isolierte Demo mit bestehendem Dienst `make test-integration` oder `scripts/demo` ausführen. Ohne SCOPEFS_VM_FIXTURE=1 wird der privilegierte Teil der Unter-Mount-Fixture ausgelassen. Die Demo verwendet eindeutige Profilnamen. Das Image muss die in scripts/test-image definierten Programme enthalten. Für die lokale QEMU-VM siehe [VM-Anleitung](vm.md).
+Das Skript `scripts/vm-test` prüft den Paketstand, stoppt absichtlich den Dienst, testet einen Absturz und verwendet temporär ein tmpfs für F04. Es benötigt ein frisches Benutzerkonto ohne ScopeFS-Daten oder vorgebautes Samba-Image. `scripts/test-first-launch` prüft die automatische Einrichtung durch die installierte Oberfläche sowie die Wiederverwendung des Images. Für die isolierte Demo mit bestehendem Dienst `make test-integration` oder `scripts/demo` ausführen. Ohne SCOPEFS_VM_FIXTURE=1 wird der privilegierte Teil der Unter-Mount-Fixture ausgelassen. Die Demo verwendet eindeutige Profilnamen. Das Image muss die in scripts/test-image definierten Programme enthalten. Für die lokale QEMU-VM siehe [VM-Anleitung](vm.md).
 
 ## Übersetzungen pflegen
 

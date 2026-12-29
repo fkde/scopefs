@@ -14,8 +14,9 @@ scopefs-platform \- group active SMB volumes for authenticated clients
 Run as the ScopeFS desktop user with the local rootless Podman image
 localhost/scopefs-samba:1. The default listener is 127.0.0.1 on port 445.
 The owner-only, read-only overview is available at smb://127.0.0.1/Volumes.
-The desktop share action also publishes the same names and accounts on
-the first suitable private IPv4 interface and announces ScopeFS at scopefs.local via mDNS.
+Only explicit LAN selection in the desktop publishes the same names and
+accounts on the selected private IPv4 interface and announces ScopeFS
+at scopefs.local via mDNS.
 The listener is restricted to that subnet and the exact set of desktop
 sessions. A restored or CLI-only session does not start the LAN listener.
 Manual --bind listeners require an explicit unprivileged --port and are independent of this session selection. The manual announce

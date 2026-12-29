@@ -16,7 +16,7 @@ In einem zweiten Terminal nach der Initialisierung `scripts/vm-ssh sudo bash -s 
 ```bash
 COPYFILE_DISABLE=1 tar --no-xattrs -cf - scripts tests samba build/desktop-test build/hold dist/scopefs_0.1.0-34_amd64.deb |
   scripts/vm-ssh 'mkdir -p scopefs && cd scopefs && tar xf -'
-scripts/vm-ssh 'cd scopefs && scripts/test-image build/hold && podman build --pull=always --no-cache -t localhost/scopefs-samba:1 samba'
+scripts/vm-ssh 'cd scopefs && scripts/test-image build/hold'
 scripts/vm-ssh 'cd scopefs && DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority SCOPEFS_TEST_VM=1 SCOPEFS_TEST_IMAGE=localhost/scopefs-test:1 scripts/vm-test dist/scopefs_0.1.0-34_amd64.deb'
 ```
 

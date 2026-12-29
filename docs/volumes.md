@@ -109,16 +109,11 @@ Die Ausschlüsse stehen in der privaten ScopeFS-Datenbank. Während der Freigabe
 
 ## Betrieb
 
-In Ubuntu 24.04 die folgenden Befehle als Desktop-Benutzer ausführen. Für den erstmaligen Imagebau ist Netzwerkzugriff erforderlich. Auf Manjaro übernimmt die [Ersteinrichtung](manjaro.md) den Bau.
+Auf Ubuntu 24.04 und Manjaro genügt es, das Paket zu installieren und **ScopeFS** im Anwendungsmenü zu öffnen. Die Ersteinrichtung baut das lokale Samba-Image automatisch und aktiviert die beiden Benutzerdienste. Sie läuft unter dem angemeldeten Konto. Sie benötigt beim ersten Start Internetzugriff auf Docker Hub und die Ubuntu-Paketquellen. Fehlt das Image oder ändert sich das Baurezept, erstellt ScopeFS es beim nächsten Start neu.
 
-```sh
-sudo apt install podman uidmap slirp4netns fuse-overlayfs
-podman build --pull=always --no-cache -t localhost/scopefs-samba:1 /usr/share/scopefs/samba
-systemctl --user enable --now scopefsd.service scopefs-platform.service
-scopefs --maximized
-```
+**Voraussetzungen.** Eine systemd-Benutzersitzung, FUSE 3, ein Kernel mit `openat2` und rootless Podman mit zugewiesenen Sub-UIDs und Sub-GIDs sind erforderlich. Der Paketmanager installiert die benötigten Programme. Für den lokalen SMB-Server muss TCP-Port 445 frei sein. Die Einrichtung ändert weder die Firewall noch die systemweiten ID-Bereiche.
 
-**Sicherheitsupdates.** Der Paketmanager des Hosts aktualisiert das lokal gebaute Image nicht. Schließe die Freigaben, beende ScopeFS und stoppe die Benutzerdienste. Wiederhole auf Ubuntu den Build-Befehl oben. Auf Manjaro entferne das unbenutzte Image mit `podman image rm localhost/scopefs-samba:1` und starte ScopeFS erneut. Ein geändertes Baurezept führt auf Manjaro beim nächsten Start automatisch zu einem Neubau.
+**Sicherheitsupdates.** Der Paketmanager des Hosts aktualisiert das lokal gebaute Image nicht. Für einen vorzeitigen Neubau alle Freigaben schließen, ScopeFS beenden und die Benutzerdienste stoppen. Das unbenutzte Image mit `podman image rm localhost/scopefs-samba:1` entfernen und ScopeFS erneut öffnen.
 
 Im Paket sind das Containerfile und die zugehörigen Konfigurationsdateien enthalten. Eine vorhandene Samba-Installation wird nicht geändert. Ohne lokales Image zeigt **Fehler** einen fehlgeschlagenen Start an. Das Benutzerjournal und `podman ps` helfen bei der Diagnose. Die gefilterte FUSE-Sitzung kann dabei weiterhin aktiv sein. Den Projektschalter ausschalten, die Ursache beheben und die Freigabe wieder einschalten.
 

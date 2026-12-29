@@ -18,8 +18,10 @@ Lade das passende Paket, `.sig`, `.sha256` und `scopefs-signing-key.asc` aus den
 88D8 411A 2C91 0E50 4DEB  59C7 B747 5A3E A7CB 8913
 ```
 
-- **Manjaro** – `sudo pacman -U ./scopefs-0.1.0-34-x86_64.pkg.tar.zst` ausführen und ScopeFS über das Anwendungsmenü öffnen. Die Ersteinrichtung baut Samba lokal und aktiviert die Benutzerdienste.
-- **Ubuntu** – `sudo apt install ./scopefs_0.1.0-34_amd64.deb podman uidmap slirp4netns fuse-overlayfs python3-zeroconf python3-ifaddr` ausführen. Anschließend die [Schritte für Image und Dienste](https://github.com/fkde/scopefs/blob/v0.1.0/README.md#ubuntu-2404-lts) als Desktop-Benutzer ausführen.
+- **Manjaro** – `sudo pacman -U ./scopefs-0.1.0-34-x86_64.pkg.tar.zst`
+- **Ubuntu** – `sudo apt install ./scopefs_0.1.0-34_amd64.deb`
+
+Öffne **ScopeFS** im Anwendungsmenü. Die Abhängigkeiten installiert der Paketmanager. Die Einrichtung läuft beim ersten Start automatisch und kann einige Minuten dauern.
 
 ### Grenzen
 
@@ -39,18 +41,10 @@ Package revision **0.1.0-34** requires a systemd user session, FUSE 3 and `opena
 
 Download the package, its `.sig` and `.sha256` files and `scopefs-signing-key.asc`. Independently confirm the fingerprint above. Select your package in the [verification commands](https://github.com/fkde/scopefs/blob/v0.1.0/README.md#download-und-prüfung). Only proceed after the signature and checksum both pass.
 
-**Manjaro x86_64** – Run `sudo pacman -U ./scopefs-0.1.0-34-x86_64.pkg.tar.zst` and open ScopeFS from the application menu. First launch builds Samba locally and enables both user services.
+- **Manjaro x86_64** – `sudo pacman -U ./scopefs-0.1.0-34-x86_64.pkg.tar.zst`
+- **Ubuntu 24.04 LTS amd64** – `sudo apt install ./scopefs_0.1.0-34_amd64.deb`
 
-**Ubuntu 24.04 LTS amd64** – Run the following in a desktop terminal.
-
-```sh
-sudo apt install ./scopefs_0.1.0-34_amd64.deb podman uidmap slirp4netns fuse-overlayfs python3-zeroconf python3-ifaddr
-systemctl --user daemon-reload
-podman build --pull=always --no-cache -t localhost/scopefs-samba:1 /usr/share/scopefs/samba
-systemctl --user enable --now scopefsd.service scopefs-platform.service
-scopefsctl doctor
-scopefs
-```
+Open **ScopeFS** from the application menu. The package manager installs the dependencies. ScopeFS prepares local sharing automatically on first launch. This can take a few minutes.
 
 ### Limitations
 

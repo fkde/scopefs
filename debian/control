@@ -9,8 +9,10 @@ Rules-Requires-Root: no
 
 Package: scopefs
 Architecture: any
-Depends: libcap2-bin, python3, ${shlibs:Depends}, ${misc:Depends}, fuse3, qt6-qpa-plugins, qt6-translations-l10n, systemd
-Recommends: podman, jq, slirp4netns, uidmap, python3-zeroconf, python3-ifaddr
+Depends: libcap2-bin, python3, ${shlibs:Depends}, ${misc:Depends}, fuse3, qt6-qpa-plugins, qt6-translations-l10n, systemd,
+         podman, uidmap, slirp4netns, fuse-overlayfs, ca-certificates,
+         python3-zeroconf, python3-ifaddr, dbus-user-session
+Recommends: jq
 Suggests: avahi-utils, gnome-shell-extension-appindicator
 Description: Controlled project views for isolated coding agents
  Manage private, per-session FUSE views of selected files and directories.

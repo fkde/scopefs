@@ -1,5 +1,6 @@
 #!/usr/bin/make -f
 export CARGO_NET_OFFLINE=true
+export SCOPEFS_SETUP_SAMBA=ON
 export DEB_BUILD_MAINT_OPTIONS=hardening=+all
 %:
 	dh $@

@@ -13,6 +13,14 @@ mkdir -p "$root/usr/lib/systemd/system"
 cp -a /usr/lib/systemd/system/. "$root/usr/lib/systemd/system"
 test -x "$root/usr/bin/scopefs-platform"
 test -x "$root/usr/lib/scopefs/bind445"
+test -x "$root/usr/lib/scopefs/setup"
+cmp packaging/setup "$root/usr/lib/scopefs/setup"
+grep -aFq '/usr/lib/scopefs/setup' "$root/usr/bin/scopefs"
+grep -Fxq 'ExecStartPre=/usr/lib/scopefs/setup --image' "$root/usr/lib/systemd/user/scopefsd.service"
+depends=$(dpkg-deb -f "$package" Depends)
+for dep in podman uidmap slirp4netns fuse-overlayfs ca-certificates python3-zeroconf python3-ifaddr dbus-user-session; do
+    grep -Eq "(^|, )$dep( |,|$)" <<< "$depends"
+done
 test -f "$root/usr/share/scopefs/samba/platform.py"
 test -f "$root/usr/share/scopefs/samba/Containerfile"
 test ! -e "$root/usr/share/scopefs/samba/image.tar.gz"

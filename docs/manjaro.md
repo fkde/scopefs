@@ -16,7 +16,7 @@ Das Paket richtet die Berechtigung für TCP 445 automatisch ein. Mit `getcap /us
 
 ## Erster Start
 
-ScopeFS im Anwendungsmenü öffnen. Beim ersten Start baut rootless Podman aus dem installierten Containerfile ein lokales Samba-Image. Dazu braucht es Internetzugriff auf Docker Hub und die Ubuntu-Paketquellen. Die Einrichtung kann einige Minuten dauern. Sie läuft als angemeldeter Benutzer und aktiviert die beiden systemd-Benutzerdienste für künftige Anmeldungen. Das Image wird wiederverwendet, solange das Baurezept gleich bleibt. [Sicherheitsupdates für Samba](volumes.md#betrieb).
+ScopeFS im Anwendungsmenü öffnen. Die lokalen Freigaben werden beim ersten Start automatisch vorbereitet. Das braucht Internet und kann einige Minuten dauern. Sobald die leere Projektliste erscheint, kannst du loslegen. [Sicherheitsupdates für Samba](volumes.md#betrieb).
 
 Zunächst über das **Plus** neben **Ordner** einen Testordner einrichten und für eine Beispieldatei rechts **Lesen** auswählen. Mit dem Schalter links neben dem Projektnamen die lokale Freigabe einschalten. Mit dem Kopiersymbol rechts neben dem Status die SMB-Adresse übernehmen. Das Zahnrad öffnet die **Einstellungen**. Unter **Zugangsdaten** stehen die persönlichen und die projektspezifischen Konten.
 

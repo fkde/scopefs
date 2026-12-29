@@ -14,8 +14,8 @@ inputs = ['Cargo.toml', 'Cargo.lock', 'Makefile', 'README.md', 'LICENSE', 'SECUR
           'i18n', 'samba', 'scripts', 'tests', 'docs/*.1', 'docs/manjaro.md', 'docs/volumes.md',
           'docs/security.md', 'docs/ipc.md', 'docs/screenshots', 'docs/build.md', 'docs/release-v0.1.0.md',
           'docs/vm.md', 'debian/copyright',
-          'debian/scopefs.scopefsd.user.service', 'packaging/arch/setup',
-          'packaging/arch/test_setup.py',
+          'debian/scopefs.scopefsd.user.service', 'packaging/setup',
+          'packaging/test_setup.py',
           'packaging/arch/verify']
 paths = []
 for item in inputs:

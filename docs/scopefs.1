@@ -9,6 +9,8 @@ permissions using the tree selection. The default is read-only.
 Changes in direct mode affect the original files immediately.
 New projects start inactive. Active projects share a local SMB 3 server
 using the rootless Podman image localhost/scopefs-samba:1.
+On first launch the desktop prepares the image and enables both user
+services automatically. The initial setup requires internet access.
 Exclusions ignore case. Path permissions remain case-sensitive.
 Closing the window keeps the session active. Run as the desktop user.
 .SH PANEL

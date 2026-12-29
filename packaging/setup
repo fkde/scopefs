@@ -1,4 +1,4 @@
-#!/usr/bin/python -I
+#!/usr/bin/python3 -I
 """Prepare Samba locally, as the desktop user. Never run from a root package hook."""
 import fcntl
 import hashlib
@@ -68,7 +68,7 @@ def start_services():
     running = run(*SYSTEMCTL, 'is-active', '--quiet', UNITS[0], check=False).returncode == 0
     restart = False
     if running and outdated_daemon():
-        # Pacman can replace the binary while the user manager keeps the old
+        # An upgrade can replace the binary while the user manager keeps the old
         # process. Never restart it while it is serving a project.
         status = run('/usr/bin/scopefsctl', 'status', '--json', check=False)
         restart = status.returncode == 0 and status.stdout.strip() == '[]'
