@@ -1,0 +1,7 @@
+scopefs (0.1.0-34+deb13u1) trixie; urgency=medium
+
+  * Build the first Debian 13 amd64 package against Debian's Qt libraries.
+  * Keep the compact window size stable when the last share stops on
+    fractionally scaled X11 desktops.
+
+ -- ScopeFS Project <108589656+fkde@users.noreply.github.com>  Thu, 31 Dec 2026 19:35:00 +0100

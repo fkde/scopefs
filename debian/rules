@@ -10,7 +10,11 @@ override_dh_auto_clean:
 override_dh_auto_build:
 	$(MAKE) build
 override_dh_auto_test:
+ifeq ($(shell dpkg-parsechangelog -SDistribution),trixie)
+	xvfb-run -a -s '-screen 0 1920x1200x24 -nolisten tcp' dbus-run-session -- bash debian/test-x11
+else
 	$(MAKE) test
+endif
 override_dh_auto_install:
 	$(MAKE) install DESTDIR=$(CURDIR)/debian/tmp
 override_dh_installsystemduser:

@@ -632,6 +632,11 @@ void Window::updateLayout() {
   }
   currentView = next;
   const bool compact = currentView == &minimalGeometry;
+  // X11 otherwise anchors resize increments to the changing minimum size.
+  // At 150% scaling, hiding Stop All shifts that grid by one physical pixel.
+  // Give the compact list a fixed, nonzero base and keep Qt's defaults elsewhere.
+  if (QGuiApplication::platformName() == "xcb")
+    setBaseSize(compact ? QSize(1, 1) : QSize(0, 0));
   if (compact) {
     folderHeader->insertWidget(folderHeader->indexOf(add), settings);
     setTabOrder(settings, add);

@@ -1,0 +1,18 @@
+#!/bin/bash
+# Run inside an exported source tree, before dpkg-checkbuilddeps.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source /etc/os-release
+test "$ID" = debian && test "$VERSION_ID" = 13 || exit 1
+test "$(dpkg --print-architecture)" = amd64
+case $(dpkg-parsechangelog -SDistribution) in
+    trixie) exit 0 ;;
+    noble) ;;
+    *) exit 1 ;;
+esac
+base=$(dpkg-parsechangelog -SVersion)
+test "$(dpkg-parsechangelog -l debian/trixie.changelog -SVersion)" = "$base+deb13u1"
+sed -i -e '/^Build-Depends:/s/$/, xvfb, xauth, openbox, x11-utils, dbus-daemon/' \
+       -e 's/podman, uidmap/podman, passt, uidmap/' debian/control
+{ cat debian/trixie.changelog; echo; cat debian/changelog; } > debian/changelog.new
+mv debian/changelog.new debian/changelog

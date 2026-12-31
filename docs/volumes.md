@@ -134,7 +134,7 @@ ScopeFS stores exclusions in its private database. You can view them while shari
 
 ## Setup and updates
 
-On Ubuntu 24.04 and Manjaro, install the package and open **ScopeFS** from the application menu. First launch automatically builds the local Samba image and enables both user services under your account. The initial build needs internet access to Docker Hub and the Ubuntu package repositories. If the image is missing or the build instructions change, ScopeFS rebuilds it at the next launch.
+On Ubuntu 24.04, Debian 13 or Manjaro, install the package for your distribution and open **ScopeFS** from the application menu. First launch automatically builds the local Samba image and enables both user services under your account. The initial build needs internet access to Docker Hub and the Ubuntu package repositories. If the image is missing or the build instructions change, ScopeFS rebuilds it at the next launch.
 
 ### Requirements
 

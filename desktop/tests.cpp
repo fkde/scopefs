@@ -968,6 +968,9 @@ private slots:
     w.findChild<QPushButton *>("stopAll")->click();
     QTRY_VERIFY(switchReady(list, 0, Qt::Unchecked));
     QVERIFY(list->item(0)->toolTip().contains("Freigabe starten"));
+    // Let the window manager apply the new minimum before we save this size.
+    QGuiApplication::sync();
+    QCOMPARE(w.size(), small);
     // Resizing compact settings must not resize either project view.
     gear->click();
     QTRY_VERIFY(menu->isVisible() && cover->isHidden());

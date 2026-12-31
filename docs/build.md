@@ -25,6 +25,28 @@ ScopeFS uses Rust for setup and sharing, and C++ for the Qt desktop app and the 
 - `scopefs-qa` runs integration tests.
 - `scopefs-tools` creates the Manjaro source archive, generates third-party notices and checks database migrations.
 
+## Build the Debian 13 package
+
+Use Debian 13 (Trixie) amd64 and the source commit linked in the Debian section of the release notes. The original v0.1.0 tag predates this build. Debian and Ubuntu use different Qt package names, so build on the target distribution. Debian supplies a sufficiently recent Rust toolchain through `rustc-web` and `cargo-web`.
+
+Run these commands from a checkout of the desired commit. They prepare a separate source tree, leaving Ubuntu's packaging metadata in the checkout unchanged.
+
+```bash
+set -euo pipefail
+sudo apt install git build-essential debhelper dpkg-dev cmake ninja-build pkg-config qt6-base-dev qt6-l10n-tools libxcb1-dev libxkbcommon-dev libsqlite3-dev rustc-web cargo-web lintian desktop-file-utils systemd jq fuse3 fonts-dejavu-core ca-certificates xvfb xauth x11-utils openbox dbus-daemon
+out=$(mktemp -d)
+mkdir "$out/scopefs"
+git archive HEAD | tar -xf - -C "$out/scopefs"
+cd "$out/scopefs"
+bash debian/prepare-trixie
+make bootstrap
+make package
+make verify-package
+ls -l "$out/scopefs/dist/"
+```
+
+Debian builds test window geometry under Xvfb with Openbox at 100% and 150% scaling. The clipboard test runs separately with Qt's offscreen backend. For a first-launch check in a fresh Debian desktop VM, install the resulting DEB with APT, then run `SCOPEFS_TEST_VM=1 scripts/test-first-launch` as the desktop user. The check starts the installed app, waits for both user services, validates the Samba configuration and checks image reuse.
+
 ## Test from source
 
 On a fresh, disposable Linux system with FUSE 3 and a populated Cargo cache, run the following command as a regular user with read and write access to `/dev/fuse`.

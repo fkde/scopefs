@@ -4,7 +4,7 @@ Give a coding agent access to the files it needs in a Linux project. For example
 
 ScopeFS creates a filtered filesystem with FUSE. Use it locally or share it over encrypted SMB 3. The desktop supports English and German. The optional CLI uses the same per-user service.
 
-**v0.1.0 pre-release** · Package revision **0.1.0-34** · [Releases](https://github.com/fkde/scopefs/releases) · [Security model](docs/security.md) · [Report a vulnerability](SECURITY.md) · [MIT license](LICENSE)
+**v0.1.0 pre-release** · [Releases](https://github.com/fkde/scopefs/releases) · [Security model](docs/security.md) · [Report a vulnerability](SECURITY.md) · [MIT license](LICENSE)
 
 ![Files view for Website with edit access to src, read access to docs and three excluded entries](docs/screenshots/files.png)
 
@@ -30,7 +30,10 @@ Use the files in your field test bundle or get them from [GitHub Releases](https
 | Linux distribution | Package |
 | --- | --- |
 | Ubuntu 24.04 LTS amd64 | `scopefs_0.1.0-34_amd64.deb` |
+| Debian 13 (Trixie) amd64 | `scopefs_0.1.0-34+deb13u1_amd64.deb` |
 | Manjaro x86_64 | `scopefs-0.1.0-34-x86_64.pkg.tar.zst` |
+
+Choose the DEB built for your distribution. Ubuntu and Debian use different Qt package names. Debian 12 is unsupported.
 
 Confirm the signing key fingerprint through an independent channel. The key in the download alone cannot establish the publisher's identity.
 
@@ -41,7 +44,8 @@ Confirm the signing key fingerprint through an independent channel. The key in t
 Open a terminal in the download folder. Choose the `pkg` line for your system. The check uses a temporary GnuPG keyring and the GNU checksum tools. Stop if it does not print **Verification passed**.
 
 ```bash
-pkg=scopefs_0.1.0-34_amd64.deb
+pkg=scopefs_0.1.0-34_amd64.deb  # Ubuntu 24.04
+# pkg=scopefs_0.1.0-34+deb13u1_amd64.deb  # Debian 13
 # pkg=scopefs-0.1.0-34-x86_64.pkg.tar.zst
 
 (
@@ -66,6 +70,12 @@ If you are upgrading, finish any work in progress, revoke shares and local mount
 
 ```bash
 sudo apt install ./scopefs_0.1.0-34_amd64.deb
+```
+
+### Debian 13 (Trixie)
+
+```bash
+sudo apt install ./scopefs_0.1.0-34+deb13u1_amd64.deb
 ```
 
 ### Manjaro
@@ -112,7 +122,7 @@ Before removal, close clients, stop containers using the views, revoke shares an
 
 ```bash
 systemctl --user disable --now scopefs-platform.service scopefsd.service
-# sudo apt purge scopefs  # Ubuntu
+# sudo apt purge scopefs  # Ubuntu or Debian
 # sudo pacman -R scopefs  # Manjaro
 systemctl --user daemon-reload
 ```

@@ -17,7 +17,7 @@ test:
 	cargo test --frozen --workspace
 	cmake -S desktop -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DSCOPEFS_SETUP_SAMBA=$(SCOPEFS_SETUP_SAMBA)
 	cmake --build build --parallel 3
-	QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+	QT_QPA_PLATFORM=$${SCOPEFS_TEST_QPA:-offscreen} ctest --test-dir build --output-on-failure
 test-integration:
 	scripts/demo
 install:

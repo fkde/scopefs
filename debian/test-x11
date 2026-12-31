@@ -1,0 +1,20 @@
+#!/bin/bash
+# Qt 6.8's offscreen backend cannot restore maximized dialogs. Use a real
+# window manager for geometry and the private offscreen clipboard for URLs.
+set -euo pipefail
+openbox &
+wm=$!
+trap 'kill "$wm" 2>/dev/null || true' EXIT
+for attempt in {1..100}; do
+    if xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id'; then
+        break
+    fi
+    sleep 0.1
+done
+xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id'
+export QT_XCB_NO_XI2=1 QTEST_MOUSEEVENT_DELAY=100
+QT_SCALE_FACTOR=1 make test SCOPEFS_TEST_QPA=xcb
+QT_SCALE_FACTOR=1.5 QT_QPA_PLATFORM=xcb build/desktop-test
+for scale in 1 1.5; do
+    QT_SCALE_FACTOR=$scale QT_QPA_PLATFORM=offscreen build/desktop-test finderAddress
+done
