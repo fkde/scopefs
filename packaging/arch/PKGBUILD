@@ -16,7 +16,7 @@ optdepends=('gnome-shell-extension-appindicator: ScopeFS status menu in GNOME Sh
             'jq: run the optional example scripts')
 options=('!debug' '!lto')
 source=("scopefs-${pkgver}-${pkgrel}.tar.gz")
-sha256sums=('272b2a216915d197003c2b5a4ebdacaa78d881a4c1faebad55ac1e9a05f4347a')
+sha256sums=('e7a6223e88f207160b70ddb5c674a77bddd6e5a6991cee2e3bc30430b598d57a')
 
 prepare() {
     cd "scopefs-$pkgver-$pkgrel"

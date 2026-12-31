@@ -33,7 +33,8 @@ for i in {1..1320}; do
 done
 test "$started" = 1
 scopefsctl doctor
-getcap /usr/lib/scopefs/bind445 | grep -q cap_net_bind_service=ep
+# Debian installs getcap outside the default PATH for regular users.
+PATH="$PATH:/usr/sbin" getcap /usr/lib/scopefs/bind445 | grep -q cap_net_bind_service=ep
 for unit in scopefsd scopefs-platform; do
     systemctl --user is-active "$unit.service"
     systemctl --user is-enabled "$unit.service"
